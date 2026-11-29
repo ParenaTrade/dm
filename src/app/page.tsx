@@ -2,13 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { asc, desc } from "drizzle-orm";
 import { db } from "@/db";
-import { giveaways, moderators, scheduleItems, streams } from "@/db/schema";
+import { moderators, scheduleItems, streams } from "@/db/schema";
 import { ensureSeed } from "@/lib/seed";
 import { sweepStream } from "@/lib/stream-service";
 import { getSiteImages } from "@/lib/site-images";
 import { listItems, listSponsors } from "@/lib/site-content";
 import { HeroBanner } from "@/components/site/HeroBanner";
-import { PromoGrid, SponsorGrid } from "@/components/site/ContentCards";
+import { GameGrid, SponsorGrid } from "@/components/site/ContentCards";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
@@ -16,10 +16,28 @@ export const dynamic = "force-dynamic";
 
 const FEATURES = [
   { icon: "🎮", title: "Oyun Yayınları", desc: "Turnuva, maraton ve chat oyunları" },
-  { icon: "🎰", title: "Canlı Casino", desc: "Rulet, blackjack ve chip yarışları" },
+  { icon: "💃", title: "Halay & Düğün", desc: "Karakterinle halaya gir, takı tak" },
   { icon: "💬", title: "Sohbet Keyfi", desc: "Moderatörlü, temiz ve hızlı chat" },
-  { icon: "🎁", title: "Çekilişler & Hediyeler", desc: "Her yayın sonunda sürprizler" },
+  { icon: "🏅", title: "Düğün Sponsorları", desc: "Hediye verenler ekranda ve listede" },
   { icon: "👑", title: "Berkbey Ailesi", desc: "VIP üyeler ve sadakat rozetleri" },
+];
+
+const ORGANIZATIONS = [
+  {
+    icon: "💍",
+    title: "Düğün Halay Salonları",
+    desc: "Her düğünün kendi salonu var. Gelin ve damat sahnede, izleyiciler yorumdan “katıl” yazıp karakteriyle halaya girer.",
+  },
+  {
+    icon: "🎆",
+    title: "Takı, Havai Fişek, Konfeti",
+    desc: "Hediye verenin karakteri gelin veya damada yürüyüp takıyı takar. Havai fişek, konfeti, davul ve zurna sahneyi şenlendirir.",
+  },
+  {
+    icon: "👑",
+    title: "Kral & Kraliçe Tacı",
+    desc: "Hediye veren üye, karakterinin cinsiyetine göre 10 saniye boyunca kral veya kraliçe tacı takar.",
+  },
 ];
 
 const STUDIO_FEATURES = [
@@ -57,9 +75,8 @@ export default async function HomePage() {
     [streamRow] = await db.select().from(streams).orderBy(desc(streams.id)).limit(1);
   }
   const schedule = await db.select().from(scheduleItems).orderBy(asc(scheduleItems.orderIndex));
-  const gifts = await db.select().from(giveaways).orderBy(asc(giveaways.id));
   const mods = await db.select().from(moderators).orderBy(asc(moderators.id));
-  const promos = (await listItems("promo")).slice(0, 3);
+  const games = (await listItems("game")).slice(0, 6);
   const sponsorList = await listSponsors();
 
   const isLive = streamRow?.status === "live";
@@ -91,16 +108,16 @@ export default async function HomePage() {
           </h1>
           <p className="mt-3 font-display text-3xl text-white/90 sm:text-4xl">Birlikte Daha Eğlenceli...</p>
           <p className="mt-4 max-w-2xl text-lg text-white/65">
-            Canlı oyun ve maç yayınları, moderatörlü sohbet, çekilişler ve sponsor fırsatları.
-            Tek bir yerde: <span className="text-gold">Oyun · Casino · Sohbet</span>
+            Canlı oyun yayınları, düğün halay organizasyonları ve moderatörlü sohbet.
+            Tek bir yerde: <span className="text-gold">Oyun · Eğlence · Sohbet</span>
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <a href="#canli" className="btn-gold rounded-full px-7 py-3.5 text-base font-bold">
               ▶ Canlı Yayına Katıl
             </a>
-            <Link href="/promosyonlar" className="btn-ghost rounded-full px-7 py-3.5 text-base font-semibold text-white/85">
-              🎁 Promosyonlar
+            <Link href="/oyunlar" className="btn-ghost rounded-full px-7 py-3.5 text-base font-semibold text-white/85">
+              🎮 Oyunlar
             </Link>
             <a href="#program" className="btn-ghost rounded-full px-7 py-3.5 text-base font-semibold text-white/85">
               Yayın Programı
@@ -130,19 +147,41 @@ export default async function HomePage() {
             <Link href="/izle" className="btn-gold rounded-full px-5 py-2 text-xs font-bold">
               Yayına Katıl
             </Link>
-            <Link href="/promosyonlar" className="btn-ghost rounded-full px-5 py-2 text-xs font-semibold text-white/80">
-              Promosyonlar
+            <Link href="/oyunlar" className="btn-ghost rounded-full px-5 py-2 text-xs font-semibold text-white/80">
+              Oyunlar
             </Link>
           </div>
         </div>
       </div>
+
+      {/* ÜÇ KOL: OYUN · EĞLENCE · SOHBET */}
+      <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6">
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { href: "/oyunlar", icon: "🎮", title: "OYUN", desc: "Turnuvalar, maratonlar, chat oyunları", tone: "from-violet/50 to-ink2" },
+            { href: "#organizasyonlar", icon: "🎉", title: "EĞLENCE", desc: "Düğün halayı, takı, havai fişek", tone: "from-gold/25 to-ink2" },
+            { href: "/izle", icon: "💬", title: "SOHBET", desc: "Canlı yayında anlık, moderatörlü sohbet", tone: "from-neon/30 to-ink2" },
+          ].map((c) => (
+            <Link
+              key={c.title}
+              href={c.href}
+              className={`group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br ${c.tone} p-6 transition hover:-translate-y-1 hover:border-gold/50`}
+            >
+              <span className="absolute -right-3 -top-4 text-7xl opacity-20 transition group-hover:scale-110 group-hover:opacity-40">{c.icon}</span>
+              <p className="font-display gold-text text-4xl">{c.title}</p>
+              <p className="mt-1 text-sm text-white/65">{c.desc}</p>
+              <span className="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-gold">Keşfet →</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* MARQUEE */}
       <div className="border-y border-white/10 bg-ink2/60 py-3">
         <div className="flex w-max marquee-track gap-10 whitespace-nowrap text-sm uppercase tracking-[0.25em] text-white/40">
           {Array.from({ length: 2 }).map((_, i) => (
             <span key={i} className="flex gap-10">
-              {["Canlı yayın", "Konuk programı", "Moderatörlü sohbet", "Çekiliş", "Turnuva", "VIP üyelik", "Casino keyfi", "Gold rozet"].map((t) => (
+              {["Canlı yayın", "Oyun yayınları", "Halay & düğün", "Moderatörlü sohbet", "Turnuva", "Konuk programı", "VIP üyelik", "Gold rozet"].map((t) => (
                 <span key={t} className="flex items-center gap-10">
                   <span>{t}</span>
                   <span className="text-gold">✦</span>
@@ -153,36 +192,10 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* SPONSOR FIRSATLARI */}
-      {(promos.length > 0 || sponsorList.length > 0) && (
-        <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-4xl">Sponsor Fırsatları</h2>
-              <p className="mt-2 text-white/60">Bonus, freespin ve kayıp bonusu kampanyaları. Şartlar kartlarda yazılıdır.</p>
-            </div>
-            <Link href="/promosyonlar" className="btn-ghost rounded-full px-5 py-2.5 text-sm font-semibold">
-              Tüm promosyonlar →
-            </Link>
-          </div>
-          {promos.length > 0 && (
-            <div className="mt-8">
-              <PromoGrid items={promos} />
-            </div>
-          )}
-          {sponsorList.length > 0 && (
-            <div className="mt-10">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-white/40">İş ortaklarımız</p>
-              <SponsorGrid items={sponsorList.slice(0, 6)} />
-            </div>
-          )}
-        </section>
-      )}
-
       {/* FEATURES */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <h2 className="font-display text-4xl">Neler Var?</h2>
-        <p className="mt-2 text-white/60">Berkbey ekosisteminin beş ana kolu.</p>
+        <p className="mt-2 text-white/60">Oyun, eğlence ve sohbetin buluştuğu beş ana başlık.</p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {FEATURES.map((f) => (
             <div key={f.title} className="glass group rounded-3xl p-5 transition hover:border-gold/40">
@@ -193,6 +206,33 @@ export default async function HomePage() {
               <p className="mt-1 text-sm text-white/55">{f.desc}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* OYUNLAR */}
+      <section id="oyunlar" className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-4xl">Oyun Zamanı</h2>
+            <p className="mt-2 text-white/60">Yayında oynadığımız oyunlar ve turnuvalar.</p>
+          </div>
+          <Link href="/oyunlar" className="btn-ghost rounded-full px-5 py-2.5 text-sm font-semibold">
+            Tüm oyunlar →
+          </Link>
+        </div>
+        <div className="mt-8">
+          {games.length > 0 ? (
+            <GameGrid items={games} />
+          ) : (
+            <div className="relative min-h-[220px] overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet/30 to-ink2">
+              {img("casino") && <Image src={img("casino")!} alt="Oyun ve eğlence" fill unoptimized className="object-cover" />}
+              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-transparent" />
+              <div className="absolute bottom-6 left-6 right-6">
+                <p className="font-display text-3xl gold-text">Oyun & Eğlence</p>
+                <p className="mt-1 text-sm text-white/70">Oyun listesi yakında burada. Yayın programından hangi gün hangi oyunda olduğumuzu takip et.</p>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -256,42 +296,49 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ÇEKİLİŞ */}
-      <section id="cekilis" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      {/* ORGANİZASYONLAR */}
+      <section id="organizasyonlar" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="font-display text-4xl">Çekilişler & Hediyeler</h2>
-            <p className="mt-2 text-white/60">Her yayın sonunda canlı çekiliş. Katılmak için sohbete yazman yeterli.</p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {gifts.map((g) => (
-                <div key={g.id} className="glass-dark rounded-3xl p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-2xl">🎁</span>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                        g.status === "active" ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-white/50"
-                      }`}
-                    >
-                      {g.status === "active" ? "Katılım açık" : "Sonuçlandı"}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 font-bold">{g.title}</h3>
-                  <p className="text-sm text-gold">{g.prize}</p>
-                  <p className="mt-2 text-xs text-white/45">
-                    {g.status === "active" ? `${g.entries.toLocaleString("tr-TR")} katılımcı` : `Kazanan: ${g.winner}`}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <h2 className="font-display text-4xl">Organizasyonlar</h2>
+            <p className="mt-2 text-white/60">Düğün ve eğlence organizasyonları: her biri kendi salonunda, kendi sahnesinde.</p>
           </div>
-          <div className="relative min-h-[260px] overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet/30 to-ink2">
-            {img("casino") && <Image src={img("casino")!} alt="Canlı casino" fill unoptimized className="object-cover" />}
-            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
-            <div className="absolute bottom-6 left-6 right-6">
-              <p className="font-display text-3xl gold-text">Canlı Casino Keyfi</p>
-              <p className="mt-1 text-sm text-white/70">Rulet turu, chip yarışı ve masa oyunları — her akşam stüdyoda.</p>
+          <span className="rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-gold">
+            Halay oyunu yakında
+          </span>
+        </div>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {ORGANIZATIONS.map((o) => (
+            <div key={o.title} className="glass neon-ring rounded-3xl p-6">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet/40 to-gold/20 text-3xl">
+                {o.icon}
+              </div>
+              <h3 className="mt-4 text-xl font-bold">{o.title}</h3>
+              <p className="mt-2 text-sm text-white/60">{o.desc}</p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* DÜĞÜN SPONSORLARI: düğünlere hediye verenler */}
+      <section id="sponsorlar" className="mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="font-display text-4xl">Düğün Sponsorları</h2>
+            <p className="mt-2 text-white/60">Düğünlere hediye verenler, destekçilerimiz.</p>
           </div>
+          <Link href="/sponsorlar" className="btn-ghost rounded-full px-5 py-2.5 text-sm font-semibold">
+            Tüm sponsorlar →
+          </Link>
+        </div>
+        <div className="mt-8">
+          {sponsorList.length > 0 ? (
+            <SponsorGrid items={sponsorList.slice(0, 6)} />
+          ) : (
+            <div className="glass rounded-3xl p-8 text-center text-white/55">
+              🏅 Düğünlere hediye verenler burada listelenecek.
+            </div>
+          )}
         </div>
       </section>
 
@@ -310,8 +357,8 @@ export default async function HomePage() {
               <Link href="/izle" className="btn-gold rounded-full px-7 py-3 font-bold">
                 Canlı Yayına Katıl
               </Link>
-              <Link href="/promosyonlar" className="btn-ghost rounded-full px-7 py-3 font-semibold text-white/85">
-                Promosyonlar
+              <Link href="/oyunlar" className="btn-ghost rounded-full px-7 py-3 font-semibold text-white/85">
+                Oyunlar
               </Link>
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-2">

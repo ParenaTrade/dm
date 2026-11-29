@@ -12,7 +12,7 @@ import { listSponsors } from "@/lib/site-content";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Berkbey — Sponsorlar",
-  description: "Berkbey sponsorları ve iş ortakları.",
+  description: "Düğünlere hediye verenler ve Berkbey destekçileri.",
 };
 
 export default async function Page() {
@@ -25,12 +25,12 @@ export default async function Page() {
     <div className="relative overflow-x-hidden">
       <SiteHeader isLive={isLive} logoUrl={imgs.logo?.url} active="/sponsorlar" />
       <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <h1 className="font-display gold-text text-5xl">Sponsorlar</h1>
-        <p className="mt-2 max-w-2xl text-white/60">Berkbey yayınlarının iş ortakları. Logoya veya butona tıklayarak sponsor sitesine geçebilirsin.</p>
+        <h1 className="font-display gold-text text-5xl">Düğün Sponsorları</h1>
+        <p className="mt-2 max-w-2xl text-white/60">Düğünlere hediye verenler ve Berkbey yayınlarının destekçileri.</p>
         <div className="mt-8">
-          {items.length ? <SponsorGrid items={items} /> : <Empty text="Henüz sponsor eklenmedi." />}
+          {items.length ? <SponsorGrid items={items} /> : <Empty text="Düğünlere hediye verenler burada listelenecek." />}
         </div>
-        <div className="mt-10"><Disclosure /></div>
+        <div className="mt-10"><Disclosure variant="sponsor" /></div>
       </main>
       <SiteFooter />
     </div>

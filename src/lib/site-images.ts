@@ -7,7 +7,7 @@ export const IMAGE_SLOTS = [
   { slot: "hero", label: "Açılış arka planı", hint: "Büyük arka plan görseli, yatay (örn. 1920×1080)" },
   { slot: "banner", label: "Canlı yayın kartı banner'ı", hint: "Kartın en üstünde, 16:9 yatay (örn. 1280×720)" },
   { slot: "studio", label: "Stüdyo bölümü görseli", hint: "4:3 yatay (örn. 1200×900)" },
-  { slot: "casino", label: "Oyun / masa bölümü görseli", hint: "Yatay geniş görsel (örn. 1600×900)" },
+  { slot: "casino", label: "Oyun & eğlence bölümü görseli", hint: "Yatay geniş görsel (örn. 1600×900)" },
   { slot: "community", label: "Berkbey ailesi arka planı", hint: "Yatay geniş görsel (örn. 1920×800)" },
 ] as const;
 

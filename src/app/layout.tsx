@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Berkbey — Canlı Yayın, Casino & Sohbet",
+  title: "Berkbey — Oyun, Eğlence & Sohbet",
   description:
-    "Berkbey resmi platformu: canlı yayın stüdyosu, konuk sistemi, moderatörlü sohbet, çekilişler ve turnuvalar.",
+    "Berkbey resmi platformu: canlı oyun yayınları, düğün halay organizasyonları, konuk sistemi ve moderatörlü sohbet.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

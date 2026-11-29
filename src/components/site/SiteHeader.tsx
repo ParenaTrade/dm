@@ -5,11 +5,10 @@ export const NAV_ITEMS = [
   { href: "/", label: "Ana Sayfa" },
   { href: "/izle", label: "Canlı Yayın" },
   { href: "/#program", label: "Program" },
-  { href: "/sponsorlar", label: "Sponsorlar" },
-  { href: "/promosyonlar", label: "Promosyonlar" },
   { href: "/oyunlar", label: "Oyunlar" },
+  { href: "/#organizasyonlar", label: "Organizasyonlar" },
+  { href: "/sponsorlar", label: "Sponsorlar" },
   { href: "/maclar", label: "Maçlar" },
-  { href: "/#cekilis", label: "Çekilişler" },
 ];
 
 export function SiteHeader({ isLive, logoUrl, active }: { isLive: boolean; logoUrl?: string | null; active?: string }) {
@@ -24,7 +23,7 @@ export function SiteHeader({ isLive, logoUrl, active }: { isLive: boolean; logoU
           )}
           <div className="leading-none">
             <span className="font-display gold-text text-2xl">Berkbey</span>
-            <p className="text-[10px] uppercase tracking-[0.3em] text-white/50">Oyun · Casino · Sohbet</p>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-white/50">Oyun · Eğlence · Sohbet</p>
           </div>
         </Link>
 

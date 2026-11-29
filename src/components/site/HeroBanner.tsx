@@ -58,7 +58,7 @@ export function HeroBanner({
         </div>
         <LiveStudio mode="viewer" embedded posterUrl={posterUrl} />
         <div className="mt-3">
-          <Disclosure compact />
+          <Disclosure compact variant="sponsor" />
         </div>
       </div>
     );

@@ -215,7 +215,7 @@ async function runBootstrap() {
   if (!schedule[0]) {
     await db.insert(scheduleItems).values([
       { day: "Pazartesi", time: "21:00", title: "Haftanın Açılışı - Sohbet", category: "Sohbet", orderIndex: 1 },
-      { day: "Çarşamba", time: "21:30", title: "Canlı Casino Turnuvası", category: "Casino", orderIndex: 2 },
+      { day: "Çarşamba", time: "21:30", title: "Halay & Düğün Eğlencesi", category: "Eğlence", orderIndex: 2 },
       { day: "Perşembe", time: "22:00", title: "Konuk Programı - Sürpriz Misafir", category: "Konuk", orderIndex: 3 },
       { day: "Cuma", time: "23:00", title: "Büyük Çekiliş Gecesi", category: "Çekiliş", orderIndex: 4 },
       { day: "Cumartesi", time: "20:00", title: "Oyun Maratonu", category: "Oyun", orderIndex: 5 },

@@ -13,6 +13,8 @@ export const runtime = "nodejs";
  * ?category=Oyun|Maç Yorumu|... yayın kategorisine uygun promosyonları seçer.
  */
 export async function GET(request: Request) {
+  // Promosyonlar kaldırıldı: yayın ekranındaki reklam şeridi artık boş döner (veriler silinmedi, geri açılabilir).
+  if (process.env.PROMOS_ENABLED !== "true") return Response.json({ ok: true, promos: [] });
   await ensureSeed();
   const key = placementKey(new URL(request.url).searchParams.get("category"));
   const rows = await db
