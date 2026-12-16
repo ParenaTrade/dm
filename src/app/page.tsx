@@ -5,7 +5,8 @@ import { db } from "@/db";
 import { liveStreamers } from "@/db/schema";
 import { getGames, getPlans, getSiteStats } from "@/lib/account";
 import { formatNumber, formatPrice } from "@/lib/format";
-import { AvatarBubble, CtaPair, LiveBadge, SectionHeading } from "@/components/brand";
+import { CtaPair, LiveBadge, SectionHeading } from "@/components/brand";
+import { LiveStreamerRail, type RailStreamer } from "@/components/live-streamer-rail";
 import { GameCover } from "@/components/game-card";
 import { GameGrid } from "@/components/game-grid";
 
@@ -49,8 +50,18 @@ export default async function HomePage() {
   const fullPlan = plans.find((plan) => plan.slug === "tam-erisim") ?? plans[0];
   const featured = games.filter((game) => game.featured).slice(0, 8);
   const showcase = games.filter((game) => game.coverUrl).slice(0, 6);
-  const leftStreamers = streamers.slice(0, 4);
-  const rightStreamers = streamers.slice(4, 8);
+  // Yalnızca https görsel adresleri kabul edilir; yoksa kartta baş harfli yedek görsel çıkar.
+  const railStreamers: RailStreamer[] = streamers.map((streamer) => ({
+    id: streamer.id,
+    handle: streamer.handle,
+    gameTitle: streamer.gameTitle,
+    viewers: streamer.viewers,
+    accent: streamer.accent,
+    avatarUrl: streamer.avatarUrl && /^https:\/\//i.test(streamer.avatarUrl) ? streamer.avatarUrl : null,
+  }));
+  // Sol/sağ şerit ayrı kümeler: sırayla dağıtılır (çift → sol, tek → sağ).
+  const leftStreamers = railStreamers.filter((_, index) => index % 2 === 0);
+  const rightStreamers = railStreamers.filter((_, index) => index % 2 === 1);
 
   return (
     <main>
@@ -65,7 +76,16 @@ export default async function HomePage() {
               <span className="opacity-50">›</span>
             </Link>
 
-            <p className="mt-7 text-sm font-medium text-white/60 sm:text-base">
+            {streamers.length > 0 && (
+              <p className="fade-up mt-4 inline-flex items-center gap-2 rounded-full border border-[#ff2d5e]/25 bg-[#ff2d5e]/[0.07] px-3.5 py-1 text-[0.78rem] text-white/65">
+                <span className="live-dot" />
+                <span>
+                  Şu an <strong className="gradient-text font-extrabold tabular-nums">{formatNumber(streamers.length)}</strong> yayıncı TikBox ile canlı
+                </span>
+              </p>
+            )}
+
+            <p className="mt-6 text-sm font-medium text-white/60 sm:text-base">
               TikTok canlı yayınını izleyicilerinle oyuna çevir!
             </p>
             <h1 className="mt-3 text-balance text-[2.6rem] font-extrabold leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl lg:text-[4.4rem]">
@@ -95,43 +115,9 @@ export default async function HomePage() {
             </button>
           </div>
 
-          {/* yüzen yayıncı kartları (masaüstü) */}
-          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-64 flex-col justify-center gap-3 pl-2 xl:flex">
-            {leftStreamers.map((streamer, index) => (
-              <div
-                key={streamer.id}
-                className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-white/10 bg-[#0f0d17]/85 p-1.5 pr-4 backdrop-blur"
-                style={{ transform: `translateX(${index % 2 === 0 ? 0 : 26}px)` }}
-              >
-                <span className="relative">
-                  <AvatarBubble name={streamer.handle} accent={streamer.accent} size={38} />
-                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 scale-90"><LiveBadge /></span>
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[0.75rem] font-semibold text-white/85">@{streamer.handle}</span>
-                  <span className="block truncate text-[0.66rem] text-white/40">{streamer.gameTitle}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-64 flex-col justify-center gap-3 pr-2 xl:flex">
-            {rightStreamers.map((streamer, index) => (
-              <div
-                key={streamer.id}
-                className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-white/10 bg-[#0f0d17]/85 p-1.5 pr-4 backdrop-blur"
-                style={{ transform: `translateX(${index % 2 === 0 ? 0 : -26}px)` }}
-              >
-                <span className="relative">
-                  <AvatarBubble name={streamer.handle} accent={streamer.accent} size={38} />
-                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 scale-90"><LiveBadge /></span>
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[0.75rem] font-semibold text-white/85">@{streamer.handle}</span>
-                  <span className="block truncate text-[0.66rem] text-white/40">{streamer.gameTitle}</span>
-                </span>
-              </div>
-            ))}
-          </div>
+          {/* canlı yayıncı akışı (masaüstü): solda yukarıdan aşağı, sağda aşağıdan yukarı */}
+          <LiveStreamerRail streamers={leftStreamers} direction="down" side="left" />
+          <LiveStreamerRail streamers={rightStreamers} direction="up" side="right" />
         </div>
       </section>
 

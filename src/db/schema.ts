@@ -222,6 +222,7 @@ export const liveStreamers = pgTable(
     displayName: text("display_name").notNull().default(""),
     gameTitle: text("game_title").notNull().default(""),
     gameSlug: text("game_slug"),
+    avatarUrl: text("avatar_url"),
     viewers: integer("viewers").notNull().default(0),
     isLive: boolean("is_live").notNull().default(true),
     accent: text("accent").notNull().default("#ff3d68"),

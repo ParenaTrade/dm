@@ -18,7 +18,7 @@ altyapı katmanıyla birleştirilmiştir:
 Kimlik, abonelik, ödeme ve lisans bu projede kalır: oturum açılan her lisans (`library_items`) bir veya daha fazla
 yayın oturumu alabilir (Ajans planı 5, diğerleri 1; `GAME_SESSION_LIMIT` ile değişir).
 **Not:** TikBox'ın Berkbey canlı stüdyosu (WebRTC, sohbet, sponsor/affiliate) ayrı bir kullanıcı modeli kullandığı için
-bu pakete dahil edilmedi; TikBox'ın eski tablolarıyla (`users` serial id) AYNI veritabanına kurulmaz — **yeni, boş bir Supabase projesi** kullan. Eski şemalı mevcut veritabanında ise yalnızca `20261214_odeme_eposta.sql` ve `20261216_tikbox_altyapi.sql` göçlerini sırayla çalıştır (yerinde güncellenir, veri korunur).
+bu pakete dahil edilmedi; TikBox'ın eski tablolarıyla (`users` serial id) AYNI veritabanına kurulmaz — **yeni, boş bir Supabase projesi** kullan. Eski şemalı mevcut veritabanında ise yalnızca `20261214_odeme_eposta.sql`, `20261216_tikbox_altyapi.sql` ve `20261217_yayinci_akisi.sql` göçlerini sırayla çalıştır (yerinde güncellenir, veri korunur).
 
 ## Kurulum
 
@@ -26,7 +26,8 @@ bu pakete dahil edilmedi; TikBox'ın eski tablolarıyla (`users` serial id) AYNI
    1. `supabase/schema.sql` (temel şema; BOŞ bir projede çalıştırılır).
    2. `supabase/migrations/20261214_odeme_eposta.sql` (ödeme, e-posta doğrulama, güvenlik; mevcut veritabanında da çalışır, tekrar çalıştırılabilir).
    2b. `supabase/migrations/20261216_tikbox_altyapi.sql` (oyun oturumları / `/live/<token>`; idempotent).
-   _Kısayol:_ `supabase/kurulum-tek-dosya.sql` üç dosyayı sırayla birleştirir; boş projede tek seferde çalıştır.
+   2c. `supabase/migrations/20261217_yayinci_akisi.sql` (yayıncı kartlarına profil görseli: `live_streamers.avatar_url`; idempotent).
+   _Kısayol:_ `supabase/kurulum-tek-dosya.sql` dört dosyayı sırayla birleştirir; boş projede tek seferde çalıştır.
    3. İlk yöneticiyi ata (önce o e-postayla kayıt ol):
       ```sql
       update public.users set role = 'admin' where email = 'sen@ornek.com';

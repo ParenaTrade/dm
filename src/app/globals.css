@@ -302,3 +302,45 @@ body {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Canlı yayıncı akışı: iki bağımsız, kesintisiz dikey kayan şerit.    */
+/* İz iki özdeş gruptan oluşur; %50 kayınca başa sıfır sıçramayla döner. */
+/* ------------------------------------------------------------------ */
+.streamer-rail-track {
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.streamer-rail-down {
+  animation-name: streamer-rail-down;
+}
+.streamer-rail-up {
+  animation-name: streamer-rail-up;
+}
+.streamer-rail-track:hover {
+  animation-play-state: paused;
+}
+/* Yukarıdan aşağıya akış */
+@keyframes streamer-rail-down {
+  from {
+    transform: translate3d(0, -50%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+/* Aşağıdan yukarıya akış */
+@keyframes streamer-rail-up {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .streamer-rail-track {
+    animation: none;
+  }
+}

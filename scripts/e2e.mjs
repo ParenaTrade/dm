@@ -142,6 +142,8 @@ await pg.query(readFileSync("supabase/migrations/20261214_odeme_eposta.sql", "ut
 await pg.query(readFileSync("supabase/migrations/20261214_odeme_eposta.sql", "utf8")); // idempotent
 await pg.query(readFileSync("supabase/migrations/20261216_tikbox_altyapi.sql", "utf8"));
 await pg.query(readFileSync("supabase/migrations/20261216_tikbox_altyapi.sql", "utf8")); // idempotent
+await pg.query(readFileSync("supabase/migrations/20261217_yayinci_akisi.sql", "utf8"));
+await pg.query(readFileSync("supabase/migrations/20261217_yayinci_akisi.sql", "utf8")); // idempotent
 
 sec("0) Göç (mevcut veritabanı üzerinde)");
 check("Eski düz metin oturumlar temizlendi", (await one(`select count(*)::int c from sessions`)).c === 0);
