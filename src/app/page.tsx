@@ -1,12 +1,10 @@
 import { CoverImage } from "@/components/cover-image";
 import Link from "next/link";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { liveStreamers } from "@/db/schema";
 import { getGames, getPlans, getSiteStats } from "@/lib/account";
 import { formatNumber, formatPrice } from "@/lib/format";
 import { CtaPair, LiveBadge, SectionHeading } from "@/components/brand";
-import { LiveStreamerRail, type RailStreamer } from "@/components/live-streamer-rail";
+import { LiveCount, LiveFeedProvider, LiveRails, ViewerSummary } from "@/components/live-feed";
+import { getFeedSnapshot } from "@/lib/viewer-feed";
 import { GameCover } from "@/components/game-card";
 import { GameGrid } from "@/components/game-grid";
 
@@ -40,30 +38,18 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const [games, plans, stats, streamers] = await Promise.all([
+  const [games, plans, stats, feed] = await Promise.all([
     getGames(),
     getPlans(),
     getSiteStats(),
-    db.select().from(liveStreamers).where(eq(liveStreamers.isLive, true)).orderBy(liveStreamers.sortOrder).catch(() => []),
+    getFeedSnapshot().catch(() => null),
   ]);
 
   const fullPlan = plans.find((plan) => plan.slug === "tam-erisim") ?? plans[0];
   const featured = games.filter((game) => game.featured).slice(0, 8);
   const showcase = games.filter((game) => game.coverUrl).slice(0, 6);
-  // Yalnızca https görsel adresleri kabul edilir; yoksa kartta baş harfli yedek görsel çıkar.
-  const railStreamers: RailStreamer[] = streamers.map((streamer) => ({
-    id: streamer.id,
-    handle: streamer.handle,
-    gameTitle: streamer.gameTitle,
-    viewers: streamer.viewers,
-    accent: streamer.accent,
-    avatarUrl: streamer.avatarUrl && /^https:\/\//i.test(streamer.avatarUrl) ? streamer.avatarUrl : null,
-  }));
-  // Sol/sağ şerit ayrı kümeler: sırayla dağıtılır (çift → sol, tek → sağ).
-  const leftStreamers = railStreamers.filter((_, index) => index % 2 === 0);
-  const rightStreamers = railStreamers.filter((_, index) => index % 2 === 1);
-
   return (
+    <LiveFeedProvider initial={feed}>
     <main>
       {/* ---------------------------------------------------------------- HERO */}
       <section className="starfield relative overflow-hidden border-b border-white/6">
@@ -76,14 +62,7 @@ export default async function HomePage() {
               <span className="opacity-50">›</span>
             </Link>
 
-            {streamers.length > 0 && (
-              <p className="fade-up mt-4 inline-flex items-center gap-2 rounded-full border border-[#ff2d5e]/25 bg-[#ff2d5e]/[0.07] px-3.5 py-1 text-[0.78rem] text-white/65">
-                <span className="live-dot" />
-                <span>
-                  Şu an <strong className="gradient-text font-extrabold tabular-nums">{formatNumber(streamers.length)}</strong> yayıncı TikBox ile canlı
-                </span>
-              </p>
-            )}
+            <LiveCount />
 
             <p className="mt-6 text-sm font-medium text-white/60 sm:text-base">
               TikTok canlı yayınını izleyicilerinle oyuna çevir!
@@ -116,8 +95,7 @@ export default async function HomePage() {
           </div>
 
           {/* canlı yayıncı akışı (masaüstü): solda yukarıdan aşağı, sağda aşağıdan yukarı */}
-          <LiveStreamerRail streamers={leftStreamers} direction="down" side="left" />
-          <LiveStreamerRail streamers={rightStreamers} direction="up" side="right" />
+          <LiveRails />
         </div>
       </section>
 
@@ -365,16 +343,13 @@ export default async function HomePage() {
 
       <div className="mx-auto w-full max-w-7xl px-4 pb-14 sm:px-6">
         <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/[0.02] px-5 py-4 text-center sm:flex-row sm:text-left">
-          <p className="text-[0.78rem] text-white/45">
-            {streamers.length > 0
-              ? <>Yayıncı etkinlik özeti: <strong className="text-white/80">{formatNumber(streamers.reduce((total, item) => total + item.viewers, 0))}</strong> izleyici şu anda TikBox yayınlarını izliyor.</>
-              : <>Kurulumda takıldın mı? Destek ekibi yardımcı olur.</>}
-          </p>
+          <ViewerSummary />
           <Link href="/destek" className="text-[0.78rem] font-semibold text-[#ff8aa5] hover:text-white">
             Sana da kuralım → WhatsApp destek
           </Link>
         </div>
       </div>
     </main>
+    </LiveFeedProvider>
   );
 }
