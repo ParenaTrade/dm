@@ -224,12 +224,20 @@ export const liveStreamers = pgTable(
     gameSlug: text("game_slug"),
     avatarUrl: text("avatar_url"),
     viewers: integer("viewers").notNull().default(0),
+    viewersUpdatedAt: timestamp("viewers_updated_at", { withTimezone: true }),
     isLive: boolean("is_live").notNull().default(true),
     accent: text("accent").notNull().default("#ff3d68"),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (table) => [uniqueIndex("streamers_handle_unique").on(table.handle)],
 );
+
+export const liveFeedStatus = pgTable("live_feed_status", {
+  id: text("id").primaryKey(),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastError: text("last_error"),
+});
 
 export const liveEvents = pgTable(
   "live_events",

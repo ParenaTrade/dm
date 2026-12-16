@@ -7,7 +7,9 @@ export type RailStreamer = {
   id: string;
   handle: string;
   gameTitle: string;
-  viewers: number;
+  /** null: kaynaktan geçerli bir sayı yok (hiç alınmadı ya da çok eski). */
+  viewers: number | null;
+  viewersUpdatedAt: string | null;
   accent: string;
   avatarUrl: string | null;
 };
@@ -70,7 +72,7 @@ function StreamerCard({ streamer, hidden, offset }: { streamer: RailStreamer; hi
               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
               <circle cx="12" cy="12" r="3" />
             </svg>
-            <span className="tabular-nums text-white/70">{numberFormat.format(streamer.viewers)}</span>
+            <span className="tabular-nums text-white/70">{streamer.viewers === null ? "—" : numberFormat.format(streamer.viewers)}</span>
             {streamer.gameTitle && <span className="truncate">· {streamer.gameTitle}</span>}
           </span>
         </span>
