@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -251,6 +252,28 @@ export const liveEvents = pgTable(
   },
   (table) => [index("live_events_created_idx").on(table.createdAt)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Yayıncı etkileşim sayaçları (ana sayfa: beğeni / yorum / yeni takipçi) */
+/* ------------------------------------------------------------------ */
+
+/** Toplamlar. Satır yoksa = henüz doğrulanmış veri yok (arayüz "—" gösterir, örnek değer UYDURULMAZ). */
+export const engagementStats = pgTable("engagement_stats", {
+  metric: text("metric").primaryKey(), // likes | comments | followers
+  total: bigint("total", { mode: "number" }).notNull().default(0),
+  source: text("source"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Gelen her veri paketi bir kez işlenir (batch_id tekrarı toplamı iki kez artırmaz). */
+export const engagementBatches = pgTable("engagement_batches", {
+  batchId: text("batch_id").primaryKey(),
+  source: text("source").notNull(),
+  likes: bigint("likes", { mode: "number" }).notNull().default(0),
+  comments: bigint("comments", { mode: "number" }).notNull().default(0),
+  followers: bigint("followers", { mode: "number" }).notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /* ------------------------------------------------------------------ */
 /* Destek / iletişim                                                   */

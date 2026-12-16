@@ -147,6 +147,7 @@ await pg.query(readFileSync("supabase/migrations/20261217_yayinci_akisi.sql", "u
 await pg.query(readFileSync("supabase/migrations/20261217_yayinci_akisi.sql", "utf8")); // idempotent
 
 for (let i = 0; i < 2; i += 1) await pg.query(readFileSync("supabase/migrations/20261218_canli_izleyici.sql", "utf8"));
+for (let i = 0; i < 2; i += 1) await pg.query(readFileSync("supabase/migrations/20261219_etkilesim_sayaclari.sql", "utf8")); // idempotent
 
 // sahte izleyici API'si
 let viewerDown = false, viewerCalls = 0;
@@ -177,6 +178,7 @@ const env = {
   ...process.env, DATABASE_URL: DBURL, PORT: String(APP_PORT), NODE_ENV: "production",
   NEXT_PUBLIC_SITE_URL: BASE, TRUST_PROXY: "1",
   VIEWER_API_URL: "http://127.0.0.1:3112/viewers", VIEWER_REFRESH_SECONDS: "1",
+  ENGAGEMENT_INGEST_TOKEN: "test-engagement-token-0123456789",
   SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), EMAIL_FROM: "TikBox <no-reply@test.local>",
   PAYMENTS_ENABLED: "bank,crypto,stripe,paytr", PAYMENTS_ALLOW_SIMULATED: "1",
   STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: STRIPE_SECRET,
@@ -783,6 +785,53 @@ sec("Canlı izleyici sayısı");
   check("API düzelince durum ve sayı geri gelir", back.status === "ok" && mine(back)?.viewers === 321);
   const home = await (await fetch(BASE)).text();
   check("Ana sayfa yayıncı kartını gösterir", home.includes("e2e_yayinci"));
+}
+
+
+sec("Etkileşim sayaçları (Faz 1)");
+{
+  const TOKEN = "test-engagement-token-0123456789";
+  const get = async () => { const r = await fetch(`${BASE}/api/engagement`); return { r, j: await r.json() }; };
+  const post = (body, token = TOKEN) => fetch(`${BASE}/api/engagement`, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+
+  const empty = await get();
+  check("Veri yokken GET: available=false, hepsi null (örnek değer uydurulmaz)", empty.j.ok && empty.j.available === false && Object.values(empty.j.totals).every((v) => v === null), JSON.stringify(empty.j));
+  check("GET önbellek başlığı (kısa s-maxage)", /s-maxage=10/.test(empty.r.headers.get("cache-control") ?? ""));
+  const homeEmpty = await (await fetch(BASE)).text();
+  check("Ana sayfa: başlık TİKBOX markasıyla", homeEmpty.includes("YAYINCILARIN TİKBOX OYUNLARIYLA ALDIĞI ETKİLEŞİM") && !homeEmpty.includes("TİKMAX"));
+  check("Ana sayfa: veri yokken '—' ve bilgi notu, sahte rakam yok", homeEmpty.includes("Veriler toplanıyor") && homeEmpty.includes("Toplam Beğeni") && homeEmpty.includes("Toplam Yorum") && homeEmpty.includes("Yeni Takipçi"));
+
+  check("Token olmadan POST → 401", (await post({ batchId: "batch-0001", source: "test", likes: 1 }, null)).status === 401);
+  check("Yanlış token → 401", (await post({ batchId: "batch-0001", source: "test", likes: 1 }, "yanlis-token-yanlis-token")).status === 401);
+  check("Hiçbir şey yazılmadı", (await one(`select count(*)::int c from engagement_batches`)).c === 0);
+  check("Geçersiz batchId → 400", (await post({ batchId: "kisa", source: "test", likes: 1 })).status === 400);
+  check("Negatif değer → 400", (await post({ batchId: "batch-neg-1", source: "test", likes: -5 })).status === 400);
+  check("Ondalıklı değer → 400", (await post({ batchId: "batch-flt-1", source: "test", likes: 1.5 })).status === 400);
+  check("Metin değer → 400", (await post({ batchId: "batch-str-1", source: "test", likes: "12" })).status === 400);
+  check("Aşırı büyük değer → 400", (await post({ batchId: "batch-big-1", source: "test", likes: 2_000_000_000 })).status === 400);
+  check("Alan yok → 400", (await post({ batchId: "batch-non-1", source: "test" })).status === 400);
+
+  const first = await (await post({ batchId: "batch-0001", source: "oyun-motoru", likes: 247_395_261 })).json();
+  check("Geçerli paket işlenir", first.ok && first.applied === true && first.totals.likes === 247_395_261, JSON.stringify(first));
+  check("Gönderilmeyen metrik hâlâ null (veri yok)", first.totals.comments === null && first.totals.followers === null);
+  const homePartial = await (await fetch(BASE)).text();
+  check("Ana sayfa (SSR) gerçek sayıyı Türkçe biçimde içerir: 247.395.261", homePartial.includes("247.395.261"));
+
+  const again = await (await post({ batchId: "batch-0001", source: "oyun-motoru", likes: 247_395_261 })).json();
+  check("Aynı batchId tekrarı toplamı artırmaz (idempotent)", again.applied === false && again.totals.likes === 247_395_261);
+
+  const burst = await Promise.all(Array.from({ length: 6 }, () => post({ batchId: "batch-race-1", source: "oyun-motoru", likes: 10, comments: 5, followers: 2 }).then((r) => r.json())));
+  check("Eşzamanlı aynı paket yalnızca bir kez uygulanır", burst.filter((b) => b.applied).length === 1, JSON.stringify(burst.map((b) => b.applied)));
+  const sum = (await get()).j;
+  check("Toplamlar doğru (likes +10, comments 5, followers 2)", sum.totals.likes === 247_395_271 && sum.totals.comments === 5 && sum.totals.followers === 2, JSON.stringify(sum.totals));
+  check("available=true ve updatedAt dolu", sum.available === true && Boolean(sum.updatedAt));
+  await post({ batchId: "batch-0002", source: "oyun-motoru", comments: 9_064_035, followers: 312_541 });
+  const big = (await get()).j;
+  check("Artışlar birikir (yorum 9.064.040, takipçi 312.543)", big.totals.comments === 9_064_040 && big.totals.followers === 312_543, JSON.stringify(big.totals));
+  const homeAll = await (await fetch(BASE)).text();
+  check("Ana sayfa üç sayıyı da gösterir", homeAll.includes("247.395.271") && homeAll.includes("9.064.040") && homeAll.includes("312.543"));
+  check("Veri varken bilgi notu 'Veriler toplanıyor' kalktı", !homeAll.includes("Veriler toplanıyor"));
+  check("Sayaç bileşeni sabit HTML değil: veri DB'den", (await one(`select count(*)::int c from engagement_stats`)).c === 3);
 }
 
 /* ------------------------- özet ------------------------- */

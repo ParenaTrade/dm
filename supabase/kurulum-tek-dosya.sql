@@ -506,3 +506,26 @@ create table if not exists public.live_feed_status (
   last_error text
 );
 alter table public.live_feed_status enable row level security;
+
+
+-- ============================================================================
+-- TikBox — Faz 1: yayıncı etkileşim sayaçları
+-- ============================================================================
+create table if not exists public.engagement_stats (
+  metric text primary key check (metric in ('likes', 'comments', 'followers')),
+  total bigint not null default 0 check (total >= 0),
+  source text,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.engagement_batches (
+  batch_id text primary key,
+  source text not null,
+  likes bigint not null default 0 check (likes >= 0),
+  comments bigint not null default 0 check (comments >= 0),
+  followers bigint not null default 0 check (followers >= 0),
+  created_at timestamptz not null default now()
+);
+
+alter table public.engagement_stats enable row level security;
+alter table public.engagement_batches enable row level security;

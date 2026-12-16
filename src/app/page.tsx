@@ -7,6 +7,8 @@ import { LiveCount, LiveFeedProvider, LiveRails, ViewerSummary } from "@/compone
 import { getFeedSnapshot } from "@/lib/viewer-feed";
 import { GameCover } from "@/components/game-card";
 import { GameGrid } from "@/components/game-grid";
+import { EngagementCounters } from "@/components/engagement-counters";
+import { getEngagement } from "@/lib/engagement";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +40,12 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const [games, plans, stats, feed] = await Promise.all([
+  const [games, plans, stats, feed, engagement] = await Promise.all([
     getGames(),
     getPlans(),
     getSiteStats(),
     getFeedSnapshot().catch(() => null),
+    getEngagement().catch(() => null),
   ]);
 
   const fullPlan = plans.find((plan) => plan.slug === "tam-erisim") ?? plans[0];
@@ -98,6 +101,9 @@ export default async function HomePage() {
           <LiveRails />
         </div>
       </section>
+
+      {/* ------------------------------------------- YAYINCI ETKİLEŞİM SAYAÇLARI */}
+      <EngagementCounters initial={engagement} />
 
       {/* -------------------------------------------------------- PRICING TEASER */}
       <section className="relative mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 sm:py-20">

@@ -344,3 +344,17 @@ body {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- Etkileşim sayaçları */
+/* Rakam, kartın gerçek genişliğine göre ölçeklenir: küçük ekranda taşmaz, 3 sütunda sığar. */
+.eng-box {
+  container-type: inline-size;
+  min-width: 0;
+}
+.eng-num {
+  font-size: clamp(1.5rem, 6vw, 3rem); /* container query desteklemeyen tarayıcılar için */
+  font-size: clamp(1.4rem, 9.5cqw, 3.25rem);
+  line-height: 1.05;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

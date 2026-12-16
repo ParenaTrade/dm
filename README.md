@@ -90,3 +90,21 @@ npm run check:schema    # SQL ile Drizzle şemasını sütun/indeks/FK düzeyind
 3. API sözleşmesi: `GET $VIEWER_API_URL?handles=ali,veli` → `{ "streamers": [{ "handle": "ali", "viewers": 12, "isLive": true }] }`
 
 Yenileme cron gerektirmez; ana sayfa açıkken `/api/streamers` sorgusu tetikler. Hata olursa son geçerli sayı en fazla 10 dakika gösterilir, sonra `—` görünür.
+
+## Yayıncı etkileşim sayaçları (ana sayfa)
+
+Ana sayfadaki üç sayaç (Toplam Beğeni / Toplam Yorum / Yeni Takipçi) **yalnızca veritabanındaki gerçek toplamları** gösterir
+(`engagement_stats`). Veri yoksa "—" ve "Veriler toplanıyor" notu görünür; örnek rakam uydurulmaz.
+
+1. Supabase SQL Editor'de `supabase/migrations/20261219_etkilesim_sayaclari.sql` dosyasını çalıştır (tekrar çalıştırmak güvenlidir).
+2. Ortam değişkeni ekle: `ENGAGEMENT_INGEST_TOKEN` (en az 16 karakter, rastgele). Tanımlı değilse veri girişi kapalıdır.
+3. Doğrulanmış kaynak (oyun motoru / veri sağlayıcı) artışları gönderir:
+
+```bash
+curl -X POST https://tikbox.tr/api/engagement \
+  -H "Authorization: Bearer $ENGAGEMENT_INGEST_TOKEN" -H "content-type: application/json" \
+  -d '{"batchId":"motor-2026-12-17T18:00","source":"oyun-motoru","likes":1200,"comments":340,"followers":18}'
+```
+
+Değerler **artıştır** (toplam değil). Aynı `batchId` ikinci kez gelirse işlenmez (yeniden denemede sayaç şişmez).
+Okuma: `GET /api/engagement` (herkese açık). Tarayıcı 60 sn'de bir yeniler; bağlantı kesilirse son başarılı değerler gösterilir.
