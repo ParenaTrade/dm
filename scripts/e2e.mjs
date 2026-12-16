@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import { createRequire } from "node:module";
 
@@ -145,6 +146,16 @@ await pg.query(readFileSync("supabase/migrations/20261216_tikbox_altyapi.sql", "
 await pg.query(readFileSync("supabase/migrations/20261217_yayinci_akisi.sql", "utf8"));
 await pg.query(readFileSync("supabase/migrations/20261217_yayinci_akisi.sql", "utf8")); // idempotent
 
+for (let i = 0; i < 2; i += 1) await pg.query(readFileSync("supabase/migrations/20261218_canli_izleyici.sql", "utf8"));
+
+// sahte izleyici API'si
+let viewerDown = false, viewerCalls = 0;
+http.createServer((req, res) => {
+  viewerCalls += 1;
+  if (viewerDown) return res.writeHead(500).end();
+  res.end(JSON.stringify({ streamers: [{ handle: "e2e_yayinci", viewers: 321, isLive: true }] }));
+}).listen(3112).unref();
+
 sec("0) Göç (mevcut veritabanı üzerinde)");
 check("Eski düz metin oturumlar temizlendi", (await one(`select count(*)::int c from sessions`)).c === 0);
 check("Kanonik e-posta geriye dönük dolduruldu (gmail nokta/+etiket)", (await one(`select email_canonical e from users where id=$1`, [legacyUser.id])).e === "eskikullanici@gmail.com");
@@ -165,6 +176,7 @@ console.log("Uygulama başlatılıyor (next start)…");
 const env = {
   ...process.env, DATABASE_URL: DBURL, PORT: String(APP_PORT), NODE_ENV: "production",
   NEXT_PUBLIC_SITE_URL: BASE, TRUST_PROXY: "1",
+  VIEWER_API_URL: "http://127.0.0.1:3112/viewers", VIEWER_REFRESH_SECONDS: "1",
   SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), EMAIL_FROM: "TikBox <no-reply@test.local>",
   PAYMENTS_ENABLED: "bank,crypto,stripe,paytr", PAYMENTS_ALLOW_SIMULATED: "1",
   STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: STRIPE_SECRET,
@@ -746,6 +758,31 @@ sec("TikBox altyapısı: oyun oturumları (/live/<token>)");
 sec("Mail & kayıt");
 {
   check("SMTP üzerinden e-posta gönderimi çalışıyor", mails.length > 5);
+}
+
+sec("Canlı izleyici sayısı");
+{
+  await pg.query(`insert into live_streamers (handle, viewers) values ('e2e_yayinci', 0)`);
+  const feed = async () => (await fetch(`${BASE}/api/streamers`)).json();
+  const mine = (f) => f.streamers.find((s) => s.handle === "e2e_yayinci");
+  await sleep(1100);
+  let before = viewerCalls;
+  const burst = await Promise.all([feed(), feed(), feed(), feed()]);
+  check("Eşzamanlı istekler tek API çağrısı yapar", viewerCalls - before === 1, String(viewerCalls - before));
+  const fresh = await feed();
+  check("Sayı API'den güncellenir", fresh.status === "ok" && mine(fresh)?.viewers === 321, JSON.stringify(burst[0]));
+  viewerDown = true;
+  await sleep(1100);
+  const down = await feed();
+  check("API kesilince son geçerli sayı korunur, durum 'stale'", down.status === "stale" && mine(down)?.viewers === 321, JSON.stringify(down));
+  await pg.query(`update live_streamers set viewers_updated_at = now() - interval '11 minutes' where handle='e2e_yayinci'`);
+  check("10 dakikadan eski sayı gösterilmez", mine(await feed())?.viewers === null);
+  viewerDown = false;
+  await sleep(1100);
+  const back = await feed();
+  check("API düzelince durum ve sayı geri gelir", back.status === "ok" && mine(back)?.viewers === 321);
+  const home = await (await fetch(BASE)).text();
+  check("Ana sayfa yayıncı kartını gösterir", home.includes("e2e_yayinci"));
 }
 
 /* ------------------------- özet ------------------------- */

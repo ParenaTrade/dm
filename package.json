@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/db/seed-cli.ts",
     "test:e2e": "node scripts/e2e.mjs",
-    "check:schema": "tsx scripts/compare-schema.mts supabase/schema.sql supabase/migrations/20261214_odeme_eposta.sql supabase/migrations/20261216_tikbox_altyapi.sql supabase/migrations/20261217_yayinci_akisi.sql"
+    "check:schema": "tsx scripts/compare-schema.mts supabase/schema.sql supabase/migrations/20261214_odeme_eposta.sql supabase/migrations/20261216_tikbox_altyapi.sql supabase/migrations/20261217_yayinci_akisi.sql supabase/migrations/20261218_canli_izleyici.sql"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

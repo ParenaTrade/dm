@@ -82,3 +82,11 @@ npm run check:schema    # SQL ile Drizzle şemasını sütun/indeks/FK düzeyind
 ## Yasal sayfalar
 
 `/mesafeli-satis`, `/iade-kosullari`, `/gizlilik`, `/kvkk` **taslaktır**; yayına almadan önce hukuk danışmanıyla tamamlanmalıdır.
+
+## Canlı izleyici sayısı
+
+1. `supabase/migrations/20261218_canli_izleyici.sql` dosyasını **yayına almadan önce** çalıştır.
+2. Ortam değişkenleri: `VIEWER_API_URL` (zorunlu), `VIEWER_API_KEY` (isteğe bağlı, `Bearer` olarak gider), `VIEWER_REFRESH_SECONDS` (varsayılan 20, en fazla 60).
+3. API sözleşmesi: `GET $VIEWER_API_URL?handles=ali,veli` → `{ "streamers": [{ "handle": "ali", "viewers": 12, "isLive": true }] }`
+
+Yenileme cron gerektirmez; ana sayfa açıkken `/api/streamers` sorgusu tetikler. Hata olursa son geçerli sayı en fazla 10 dakika gösterilir, sonra `—` görünür.
