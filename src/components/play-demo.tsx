@@ -85,7 +85,7 @@ export function PlayDemo({
             <div>
               <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-white/50">Şu an oynuyor</p>
               <p className="text-lg font-extrabold leading-tight text-white">{gameTitle}</p>
-              <p className="text-[0.7rem] text-white/50">@{handle?.replace(/^@/, "") || "tikmax_yayin"}</p>
+              <p className="text-[0.7rem] text-white/50">@{handle?.replace(/^@/, "") || "tikbox_yayin"}</p>
             </div>
             <div className="flex flex-col items-center gap-1.5">
               <button

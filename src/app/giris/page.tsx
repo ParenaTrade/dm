@@ -6,7 +6,7 @@ import { LiveBadge } from "@/components/brand";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Giriş yap — TikMax" };
+export const metadata = { title: "Giriş yap — TikBox" };
 
 const PERKS = [
   "Ücretsiz oyunlarla hemen başla",
@@ -53,7 +53,7 @@ export default async function LoginPage({
         <div>
           <AuthForm nextPath={next && next.startsWith("/") ? next : "/hesap"} />
           <p className="mt-4 text-center text-[0.7rem] leading-relaxed text-white/30">
-            Devam ederek TikMax&apos;in bağımsız bir üçüncü taraf yazılımı olduğunu kabul edersin. Kart bilgileri
+            Devam ederek TikBox&apos;ın bağımsız bir üçüncü taraf yazılımı olduğunu kabul edersin. Kart bilgileri
             hiçbir zaman sunucularımızda saklanmaz.
           </p>
         </div>

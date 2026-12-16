@@ -1,6 +1,6 @@
 import { ForgotForm } from "./forgot-form";
 
-export const metadata = { title: "Şifremi unuttum — TikMax" };
+export const metadata = { title: "Şifremi unuttum — TikBox" };
 
 export default function ForgotPage() {
   return (

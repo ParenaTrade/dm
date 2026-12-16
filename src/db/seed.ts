@@ -529,4 +529,4 @@ export async function runSeed(): Promise<void> {
 }
 
 export { GAME_SEED, PLAN_SEED, STREAMER_SEED };
-export const DEMO_CREDENTIALS = { email: "demo@tikmax.tr", password: "tikmax123" };
+export const DEMO_CREDENTIALS = { email: "demo@tikbox.tr", password: "tikbox123" };

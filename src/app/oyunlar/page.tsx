@@ -7,7 +7,7 @@ import { GameGrid } from "@/components/game-grid";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Oyunlar — TikMax",
+  title: "Oyunlar — TikBox",
   description: "TikTok canlı yayınında oynayabileceğin 127+ Türkçe oyun. Ücretsiz oyunlarla hemen başla.",
 };
 

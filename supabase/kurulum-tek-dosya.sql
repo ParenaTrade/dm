@@ -1,5 +1,5 @@
 -- ============================================================================
--- TikMax — TikTok canlı yayın oyun platformu
+-- TikBox — TikTok canlı yayın oyun platformu
 -- Supabase (PostgreSQL) şeması. Vercel + Supabase kurulumu için SQL Editor'de
 -- çalıştırın. Drizzle şeması ile birebir uyumludur (src/db/schema.ts) — compare.mts ile doğrulandı.
 -- ============================================================================
@@ -16,7 +16,7 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'users')
      and not exists (select 1 from information_schema.columns
                      where table_schema = 'public' and table_name = 'users' and column_name = 'referral_code') then
-    raise exception 'Bu veritabanında başka bir projenin "users" tablosu var (referral_code sütunu yok). Bu TikMax şemasını YENİ ve boş bir Supabase projesinde çalıştır.';
+    raise exception 'Bu veritabanında başka bir projenin "users" tablosu var (referral_code sütunu yok). Bu TikBox şemasını YENİ ve boş bir Supabase projesinde çalıştır.';
   end if;
 end $$;
 
@@ -246,7 +246,7 @@ insert into public.coupons (code, percent_off, label) values
 on conflict (code) do nothing;
 
 -- ============================================================================
--- TikMax — Ödeme altyapısı, e-posta doğrulama ve güvenlik göçü
+-- TikBox — Ödeme altyapısı, e-posta doğrulama ve güvenlik göçü
 -- Supabase → SQL Editor'de çalıştır. Tekrar çalıştırmak güvenlidir (idempotent).
 -- Önkoşul: önce supabase/schema.sql (temel şema) çalıştırılmış olmalı.
 --
@@ -254,7 +254,7 @@ on conflict (code) do nothing;
 --   1) Bu dosyanın tamamını çalıştır.
 --   2) İlk yöneticiyi ata:        update public.users set role='admin' where email='sen@ornek.com';
 --      (önce siteye o e-postayla kayıt ol ve e-postanı doğrula)
---   3) Canlıdaki demo hesabı sil:  delete from public.users where email='demo@tikmax.tr';
+--   3) Canlıdaki demo hesabı sil:  delete from public.users where email='demo@tikbox.tr';
 -- ============================================================================
 
 -- ---------- users ----------
@@ -457,7 +457,7 @@ update public.plans set tagline = 'Yayındaki tüm oyunlar tek üyelikte' where 
 update public.plans set features = replace(features::text, '127 oyun', 'yayındaki tüm oyunlar')::jsonb where features::text like '%127 oyun%';
 
 -- ============================================================================
--- TikMax × TikBox altyapısı — oyun oturumları (yayın bağlantısı: /live/<token>)
+-- TikBox altyapısı — oyun oturumları (yayın bağlantısı: /live/<token>)
 -- Supabase → SQL Editor'de çalıştır. Tekrar çalıştırmak güvenlidir (idempotent).
 -- Önkoşul: supabase/schema.sql ve 20261214_odeme_eposta.sql çalıştırılmış olmalı.
 -- ============================================================================

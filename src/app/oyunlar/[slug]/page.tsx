@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const game = await getGameBySlug(slug).catch(() => null);
-  if (!game) return { title: "Oyun bulunamadı — TikMax" };
-  return { title: `${game.title} — TikMax`, description: game.description.slice(0, 155) };
+  if (!game) return { title: "Oyun bulunamadı — TikBox" };
+  return { title: `${game.title} — TikBox`, description: game.description.slice(0, 155) };
 }
 
 export default async function GameDetailPage({ params }: { params: Promise<{ slug: string }> }) {

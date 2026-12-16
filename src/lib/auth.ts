@@ -5,7 +5,7 @@ import { sessions, users, type User } from "@/db/schema";
 import { sha256Hex } from "@/lib/hash";
 import { randomToken, referralCode as makeReferralCode } from "@/lib/password";
 
-export const SESSION_COOKIE = "tikmax_session";
+export const SESSION_COOKIE = "tikbox_session";
 const SESSION_DAYS = 30;
 
 /** Çerezde ham token, veritabanında yalnızca SHA-256 özeti saklanır. */

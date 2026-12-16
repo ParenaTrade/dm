@@ -23,7 +23,7 @@ export default async function WidgetPage() {
     getPlan("maxi-widget"),
   ]);
   const included = subscription?.planSlug === "tam-erisim" || subscription?.planSlug === "widget";
-  const widgetUrl = `${process.env.WIDGET_BASE_URL?.replace(/\/+$/, "") ?? "https://oyun.tikmax.tr"}/widget?u=${encodeURIComponent(user.tiktokUsername || user.referralCode.toLowerCase())}`;
+  const widgetUrl = `${process.env.WIDGET_BASE_URL?.replace(/\/+$/, "") ?? "https://oyun.tikbox.tr"}/widget?u=${encodeURIComponent(user.tiktokUsername || user.referralCode.toLowerCase())}`;
 
   return (
     <div className="space-y-5">

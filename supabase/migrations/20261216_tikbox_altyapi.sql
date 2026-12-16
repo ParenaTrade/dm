@@ -1,5 +1,5 @@
 -- ============================================================================
--- TikMax × TikBox altyapısı — oyun oturumları (yayın bağlantısı: /live/<token>)
+-- TikBox altyapısı — oyun oturumları (yayın bağlantısı: /live/<token>)
 -- Supabase → SQL Editor'de çalıştır. Tekrar çalıştırmak güvenlidir (idempotent).
 -- Önkoşul: supabase/schema.sql ve 20261214_odeme_eposta.sql çalıştırılmış olmalı.
 -- ============================================================================

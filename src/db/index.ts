@@ -48,7 +48,7 @@ const poolConfig: PoolConfig = {
   idleTimeoutMillis: 10_000,
   connectionTimeoutMillis: 12_000,
   ...(pooler ? { statement_timeout: 10_000 } : {}),
-  application_name: `tikmax-${isSupabase ? "supabase" : "postgres"}`,
+  application_name: `tikbox-${isSupabase ? "supabase" : "postgres"}`,
 };
 
 export const pool = globalForDb.__arenaNextJsPostgresqlPool ?? new Pool(poolConfig);

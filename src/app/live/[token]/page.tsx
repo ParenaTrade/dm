@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { engineUrlFor, getLiveSession } from "@/lib/game-sessions";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Canlı oyun — TikMax", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Canlı oyun — TikBox", robots: { index: false, follow: false } };
 
 /**
  * Aboneye özel yayın bağlantısı (TikBox altyapısı). Menü yok; yalnızca bu oturumun ekranı

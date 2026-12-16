@@ -25,7 +25,7 @@ export default async function InvitePage() {
 
   const inviteLink = `${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? ""}/giris?ref=${user.referralCode}`;
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(
-    `TikTok yayınını oyuna çevir! TikMax'ta ${user.name} davetiyesiyle gel, ikimize de +7 gün: ${inviteLink}`,
+    `TikTok yayınını oyuna çevir! TikBox'ta ${user.name} davetiyesiyle gel, ikimize de +7 gün: ${inviteLink}`,
   )}`;
 
   return (

@@ -1,5 +1,5 @@
 -- ============================================================================
--- TikMax — TikTok canlı yayın oyun platformu
+-- TikBox — TikTok canlı yayın oyun platformu
 -- Supabase (PostgreSQL) şeması. Vercel + Supabase kurulumu için SQL Editor'de
 -- çalıştırın. Drizzle şeması ile birebir uyumludur (src/db/schema.ts) — compare.mts ile doğrulandı.
 -- ============================================================================
@@ -16,7 +16,7 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'users')
      and not exists (select 1 from information_schema.columns
                      where table_schema = 'public' and table_name = 'users' and column_name = 'referral_code') then
-    raise exception 'Bu veritabanında başka bir projenin "users" tablosu var (referral_code sütunu yok). Bu TikMax şemasını YENİ ve boş bir Supabase projesinde çalıştır.';
+    raise exception 'Bu veritabanında başka bir projenin "users" tablosu var (referral_code sütunu yok). Bu TikBox şemasını YENİ ve boş bir Supabase projesinde çalıştır.';
   end if;
 end $$;
 

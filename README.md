@@ -1,24 +1,24 @@
-# TikMax — TikTok LIVE oyun abonelik sitesi
+# TikBox — TikTok LIVE oyun abonelik sitesi (https://tikbox.tr)
 
 Next.js 16 (App Router) · TypeScript · Tailwind 4 · Drizzle ORM + `pg` · Supabase PostgreSQL · Vercel.
-Kimlik doğrulama özeldir (Supabase Auth KULLANILMAZ): `scrypt` şifre, `sessions` tablosu, `tikmax_session` httpOnly çerezi.
+Kimlik doğrulama özeldir (Supabase Auth KULLANILMAZ): `scrypt` şifre, `sessions` tablosu, `tikbox_session` httpOnly çerezi.
 
 ## TikBox altyapısı üzerinde çalışma şekli
 
-Bu sürümde TikMax'in arayüzü ve modülleri (üyelik, ödeme, e-posta, yönetim paneli, yasal sayfalar) TikBox'ın
+Bu sürümde TikBox'ın arayüzü ve modülleri (üyelik, ödeme, e-posta, yönetim paneli, yasal sayfalar) TikBox
 altyapı katmanıyla birleştirilmiştir:
 
-| TikBox'tan gelen | TikMax'te nerede |
+| Altyapı katmanı | Projede nerede |
 |---|---|
 | Vercel + Supabase DB bağlantı katmanı (`SUPABASE_DB_URL` → `POSTGRES_URL` → `DATABASE_URL`, pooler/TLS düzeltmesi) | `src/db/index.ts` |
 | Oyun oturumu motoru: lisans başına oturum, başlat/durdur, yayın linki `/live/<token>`, `GAME_ENGINE_URL` | `src/lib/game-sessions.ts`, `/api/sessions`, `/live/[token]`, `game_sessions` tablosu, Oyunlarım sayfası |
 | Sistem durumu (`/api/health`: DB sağlayıcı/SSL/pooler, göç durumu, motor, Supabase) | `src/app/api/health/route.ts` |
 | Örnek oyun BAS GAZA | `src/db/seed.ts` (`bas-gaza`) |
 
-Kimlik, abonelik, ödeme ve lisans TikMax'te kalır: oturum açılan her lisans (`library_items`) bir veya daha fazla
+Kimlik, abonelik, ödeme ve lisans bu projede kalır: oturum açılan her lisans (`library_items`) bir veya daha fazla
 yayın oturumu alabilir (Ajans planı 5, diğerleri 1; `GAME_SESSION_LIMIT` ile değişir).
 **Not:** TikBox'ın Berkbey canlı stüdyosu (WebRTC, sohbet, sponsor/affiliate) ayrı bir kullanıcı modeli kullandığı için
-bu pakete dahil edilmedi; TikBox'ın eski tablolarıyla (`users` serial id) AYNI veritabanına kurulmaz — **yeni, boş bir Supabase projesi** kullan. Eski TikMax şemalı mevcut veritabanında ise yalnızca `20261214_odeme_eposta.sql` ve `20261216_tikbox_altyapi.sql` göçlerini sırayla çalıştır (yerinde güncellenir, veri korunur).
+bu pakete dahil edilmedi; TikBox'ın eski tablolarıyla (`users` serial id) AYNI veritabanına kurulmaz — **yeni, boş bir Supabase projesi** kullan. Eski şemalı mevcut veritabanında ise yalnızca `20261214_odeme_eposta.sql` ve `20261216_tikbox_altyapi.sql` göçlerini sırayla çalıştır (yerinde güncellenir, veri korunur).
 
 ## Kurulum
 
@@ -31,7 +31,7 @@ bu pakete dahil edilmedi; TikBox'ın eski tablolarıyla (`users` serial id) AYNI
       ```sql
       update public.users set role = 'admin' where email = 'sen@ornek.com';
       ```
-   4. Canlıda eski demo hesap varsa sil: `delete from public.users where email = 'demo@tikmax.tr';`
+   4. Canlıda eski demo hesap varsa sil: `delete from public.users where email = 'demo@tikbox.tr';`
    5. Fiyatları gir (`plan_prices`; `NULL` fiyat = o para biriminde satın alınamaz). Örnek migration dosyasının içinde.
 2. `.env.example` dosyasını doldur (Vercel → Project → Environment Variables).
 3. Katalog tohumlama: `npm run seed` (idempotent; demo veri YALNIZCA `SEED_DEMO=1` ve geliştirme ortamında).

@@ -3,15 +3,28 @@ import type { ReactNode } from "react";
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <span className="relative grid h-9 w-9 place-items-center rounded-[11px] bg-gradient-to-br from-[#ff2d5e] via-[#ff4a63] to-[#ff7a56] shadow-[0_8px_22px_-10px_rgba(255,45,94,0.9)]">
+    <span className="logo-wave-host flex items-center gap-2.5" aria-label="TikBox">
+      <span className="logo-tile relative grid h-9 w-9 place-items-center rounded-[11px] bg-gradient-to-br from-[#ff2d5e] via-[#ff4a63] to-[#ff7a56] shadow-[0_8px_22px_-10px_rgba(255,45,94,0.9)]">
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-          <path d="M13.6 3h2.6c.2 1.6 1.1 3 2.6 3.6l.9.3V9.4a7.3 7.3 0 0 1-3.5-1v6.4a5.9 5.9 0 1 1-5.9-5.9c.3 0 .6 0 .9.1v2.7a3.2 3.2 0 1 0 2.3 3.1V3Z" fill="#fff" />
+          <rect x="4.5" y="5" width="12" height="3.2" rx="1.3" fill="#fff" />
+          <rect x="8.4" y="5" width="3.2" height="14" rx="1.3" fill="#fff" />
+          <circle cx="17.6" cy="17.4" r="2" fill="#fff" />
         </svg>
       </span>
       {!compact && (
-        <span className="text-[1.35rem] font-extrabold tracking-tight text-white">
-          Tik<span className="text-white/70">Max</span>
+        <span className="text-[1.35rem] font-extrabold tracking-tight text-white" aria-hidden="true">
+          {"Tik".split("").map((char, index) => (
+            <span key={`a${index}`} className="logo-letter" style={{ animationDelay: `${index * 70}ms` }}>
+              {char}
+            </span>
+          ))}
+          <span className="text-white/70">
+            {"Box".split("").map((char, index) => (
+              <span key={`b${index}`} className="logo-letter" style={{ animationDelay: `${(index + 3) * 70}ms` }}>
+                {char}
+              </span>
+            ))}
+          </span>
         </span>
       )}
     </span>

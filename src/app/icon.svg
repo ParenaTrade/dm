@@ -7,5 +7,7 @@
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#g)"/>
-  <path d="M36.5 12h6.2c.5 4 2.7 7.1 6.4 8.4l1.9.6v6.6c-3.3 0-6-.9-8.3-2.5v14.4a13.9 13.9 0 1 1-13.9-13.9c.8 0 1.5.1 2.2.2v6.5a7.5 7.5 0 1 0 5.5 7.2V12Z" fill="#fff"/>
+  <rect x="12" y="13" width="32" height="8.5" rx="3.4" fill="#fff"/>
+  <rect x="22.4" y="13" width="8.5" height="37" rx="3.4" fill="#fff"/>
+  <circle cx="47" cy="46" r="5.4" fill="#fff"/>
 </svg>

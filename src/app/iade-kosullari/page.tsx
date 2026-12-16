@@ -1,6 +1,6 @@
 import { Clause, LegalPage } from "@/components/legal-page";
 
-export const metadata = { title: "İade ve İptal Koşulları — TikMax" };
+export const metadata = { title: "İade ve İptal Koşulları — TikBox" };
 
 export default function Page() {
   return (

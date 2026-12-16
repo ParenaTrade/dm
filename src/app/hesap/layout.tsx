@@ -6,7 +6,7 @@ import { AccountSidebar } from "@/components/account-sidebar";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Hesabım — TikMax" };
+export const metadata = { title: "Hesabım — TikBox" };
 
 export default async function AccountLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser().catch(() => null);

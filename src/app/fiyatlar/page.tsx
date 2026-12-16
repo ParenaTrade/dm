@@ -7,7 +7,7 @@ import { GameCover } from "@/components/game-card";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Fiyatlar — TikMax",
+  title: "Fiyatlar — TikBox",
   description: "Tam Erişim ile yayındaki tüm oyunlar. Tek oyun, ajans paketleri ve Maxi Widget seçenekleri.",
 };
 

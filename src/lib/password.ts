@@ -38,5 +38,5 @@ export function referralCode(name: string): string {
     .replace(/[^a-zA-Z0-9]/g, "")
     .slice(0, 6)
     .toUpperCase();
-  return `${base || "TIKMAX"}${randomBytes(2).toString("hex").toUpperCase()}`;
+  return `${base || "TIKBOX"}${randomBytes(2).toString("hex").toUpperCase()}`;
 }

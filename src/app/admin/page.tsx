@@ -13,7 +13,7 @@ import { AdminCoupons, AdminGameManager, AdminOrderActions, AdminPaymentSettings
 import { StatusPill } from "@/components/brand";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Yönetim paneli — TikMax" };
+export const metadata = { title: "Yönetim paneli — TikBox" };
 
 const TABS = [
   ["genel", "Genel"],
@@ -54,7 +54,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <p className="text-[0.68rem] font-bold uppercase tracking-[0.24em] text-[#ff8aa5]">Yönetim</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">TikMax kontrol paneli</h1>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">TikBox kontrol paneli</h1>
             <p className="mt-1 text-sm text-white/45">{admin.email} olarak giriş yapıldı.</p>
           </div>
           <Link href="/" className="btn btn-ghost !py-2 !text-xs">Siteye dön</Link>

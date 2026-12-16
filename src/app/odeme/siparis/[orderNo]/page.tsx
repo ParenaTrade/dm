@@ -11,7 +11,7 @@ import { receiptsConfigured } from "@/lib/receipts";
 import { OrderView } from "@/components/checkout/order-view";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sipariş — TikMax" };
+export const metadata = { title: "Sipariş — TikBox" };
 
 export default async function OrderPage({ params }: { params: Promise<{ orderNo: string }> }) {
   const { orderNo } = await params;

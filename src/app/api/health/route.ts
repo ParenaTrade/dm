@@ -19,7 +19,7 @@ export async function GET() {
 
     return Response.json({
       ok: true,
-      service: "tikmax",
+      service: "tikbox",
       database: "connected",
       db: { provider: info.provider, ssl: info.ssl, pooler: info.pooler, via: info.via },
       migrations: { paymentsEmail: Boolean(flags?.has_orders), gameSessions: Boolean(flags?.has_sessions) },

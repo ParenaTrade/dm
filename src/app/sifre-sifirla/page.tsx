@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { ResetForm } from "./reset-form";
 
-export const metadata = { title: "Şifreni sıfırla — TikMax" };
+export const metadata = { title: "Şifreni sıfırla — TikBox" };
 
 export default function ResetPage() {
   return (

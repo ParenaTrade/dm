@@ -1,6 +1,6 @@
 import { formatPrice } from "@/lib/format";
 
-const BRAND = "TikMax";
+const BRAND = "TikBox";
 const COLOR = "#ff3d68";
 
 function esc(value: string): string {
@@ -25,7 +25,7 @@ function layout(title: string, bodyHtml: string, cta?: { label: string; url: str
 
 export function verifyEmailTemplate(name: string, url: string) {
   return {
-    subject: "E-postanı doğrula — TikMax",
+    subject: "E-postanı doğrula — TikBox",
     html: layout("E-postanı doğrula", `<p>Merhaba ${esc(name)},</p><p>Hesabını etkinleştirmek için e-posta adresini doğrula. Bağlantı 24 saat geçerlidir.</p>`, {
       label: "E-postamı doğrula",
       url,
@@ -36,7 +36,7 @@ export function verifyEmailTemplate(name: string, url: string) {
 
 export function resetPasswordTemplate(name: string, url: string) {
   return {
-    subject: "Şifre sıfırlama — TikMax",
+    subject: "Şifre sıfırlama — TikBox",
     html: layout("Şifreni sıfırla", `<p>Merhaba ${esc(name)},</p><p>Şifreni sıfırlamak için bağlantıya tıkla. Bağlantı 1 saat geçerlidir ve yalnızca bir kez kullanılabilir.</p>`, {
       label: "Şifremi sıfırla",
       url,
@@ -47,7 +47,7 @@ export function resetPasswordTemplate(name: string, url: string) {
 
 export function changeEmailTemplate(name: string, url: string) {
   return {
-    subject: "Yeni e-posta adresini doğrula — TikMax",
+    subject: "Yeni e-posta adresini doğrula — TikBox",
     html: layout("Yeni e-postanı doğrula", `<p>Merhaba ${esc(name)},</p><p>Hesabının e-postasını bu adrese çevirmek için doğrulamayı tamamla.</p>`, {
       label: "Yeni e-postamı doğrula",
       url,
@@ -59,7 +59,7 @@ export function changeEmailTemplate(name: string, url: string) {
 export function paymentReceivedTemplate(name: string, planName: string, amountCents: number, currency: string, orderNo: string, url: string) {
   const amount = formatPrice(amountCents, currency);
   return {
-    subject: `Ödemen alındı (${orderNo}) — TikMax`,
+    subject: `Ödemen alındı (${orderNo}) — TikBox`,
     html: layout("Ödemen alındı", `<p>Merhaba ${esc(name)},</p><p><b>${esc(planName)}</b> için ${esc(amount)} tutarındaki ödemen onaylandı. Sipariş no: <b>${esc(orderNo)}</b>.</p>`, {
       label: "Hesabıma git",
       url,
@@ -70,7 +70,7 @@ export function paymentReceivedTemplate(name: string, planName: string, amountCe
 
 export function paymentRejectedTemplate(name: string, orderNo: string, note: string, url: string) {
   return {
-    subject: `Ödeme bildirimin onaylanamadı (${orderNo}) — TikMax`,
+    subject: `Ödeme bildirimin onaylanamadı (${orderNo}) — TikBox`,
     html: layout("Ödeme onaylanamadı", `<p>Merhaba ${esc(name)},</p><p><b>${esc(orderNo)}</b> numaralı siparişin için yaptığın ödeme bildirimi onaylanamadı.</p>${note ? `<p>Not: ${esc(note)}</p>` : ""}<p>Bir yanlışlık olduğunu düşünüyorsan destek ekibine yaz.</p>`, {
       label: "Siparişi gör",
       url,
@@ -80,5 +80,5 @@ export function paymentRejectedTemplate(name: string, orderNo: string, note: str
 }
 
 export function adminNoticeTemplate(subject: string, body: string) {
-  return { subject: `[TikMax yönetici] ${subject}`, html: layout(subject, `<p>${esc(body)}</p>`), text: body };
+  return { subject: `[TikBox yönetici] ${subject}`, html: layout(subject, `<p>${esc(body)}</p>`), text: body };
 }

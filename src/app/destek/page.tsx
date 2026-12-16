@@ -5,11 +5,11 @@ import { SectionHeading } from "@/components/brand";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Destek — TikMax" };
+export const metadata = { title: "Destek — TikBox" };
 
 const CHANNELS = [
   { icon: "💬", title: "WhatsApp canlı destek", text: "Hafta içi 10:00 – 24:00, ortalama 2 dakikada yanıt.", cta: "WhatsApp'tan yaz", href: "https://wa.me/905000000000" },
-  { icon: "✉️", title: "E-posta", text: "destek@tikmax.tr · 24 saat içinde dönüş.", cta: "E-posta gönder", href: "mailto:destek@tikmax.tr" },
+  { icon: "✉️", title: "E-posta", text: "destek@tikbox.tr · 24 saat içinde dönüş.", cta: "E-posta gönder", href: "mailto:destek@tikbox.tr" },
   { icon: "📚", title: "Kurulum rehberi", text: "Android, iPhone ve bilgisayar için adım adım anlatım.", cta: "Rehbere git", href: "/hesap/kurulum" },
 ];
 

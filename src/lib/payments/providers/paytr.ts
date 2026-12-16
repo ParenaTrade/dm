@@ -39,7 +39,7 @@ export const paytrProvider: PaymentProvider = {
     const planName = planRows[0]?.name ?? order.planSlug;
 
     const paymentAmount = String(order.amountCents); // kuruş, tam sayı
-    const basket = Buffer.from(JSON.stringify([[`TikMax ${planName}`, (order.amountCents / 100).toFixed(2), 1]])).toString("base64");
+    const basket = Buffer.from(JSON.stringify([[`TikBox ${planName}`, (order.amountCents / 100).toFixed(2), 1]])).toString("base64");
     const noInstallment = process.env.PAYTR_NO_INSTALLMENT ?? "1";
     const maxInstallment = "0";
     const currency = "TL";

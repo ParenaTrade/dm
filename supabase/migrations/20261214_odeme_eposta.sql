@@ -1,5 +1,5 @@
 -- ============================================================================
--- TikMax — Ödeme altyapısı, e-posta doğrulama ve güvenlik göçü
+-- TikBox — Ödeme altyapısı, e-posta doğrulama ve güvenlik göçü
 -- Supabase → SQL Editor'de çalıştır. Tekrar çalıştırmak güvenlidir (idempotent).
 -- Önkoşul: önce supabase/schema.sql (temel şema) çalıştırılmış olmalı.
 --
@@ -7,7 +7,7 @@
 --   1) Bu dosyanın tamamını çalıştır.
 --   2) İlk yöneticiyi ata:        update public.users set role='admin' where email='sen@ornek.com';
 --      (önce siteye o e-postayla kayıt ol ve e-postanı doğrula)
---   3) Canlıdaki demo hesabı sil:  delete from public.users where email='demo@tikmax.tr';
+--   3) Canlıdaki demo hesabı sil:  delete from public.users where email='demo@tikbox.tr';
 -- ============================================================================
 
 -- ---------- users ----------

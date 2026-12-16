@@ -32,7 +32,7 @@ export const stripeProvider: PaymentProvider = {
           price_data: {
             currency: order.currency.toLowerCase(),
             unit_amount: order.amountCents, // tutar YALNIZCA sipariş kaydından
-            product_data: { name: `TikMax — ${planRows[0]?.name ?? order.planSlug}` },
+            product_data: { name: `TikBox — ${planRows[0]?.name ?? order.planSlug}` },
           },
         },
       ],

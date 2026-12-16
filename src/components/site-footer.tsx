@@ -63,7 +63,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/8">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-white/35 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {new Date().getFullYear()} TikMax — TikTok canlı yayın oyun platformu. Bağımsız üçüncü taraf yazılımıdır.</p>
+          <p>© {new Date().getFullYear()} TikBox — TikTok canlı yayın oyun platformu. Bağımsız üçüncü taraf yazılımıdır.</p>
           <p>TikTok, TikTok Ltd.&apos;nin tescilli markasıdır. Bu platform TikTok ile resmi olarak bağlantılı değildir.</p>
         </div>
       </div>

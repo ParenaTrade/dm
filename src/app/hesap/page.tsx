@@ -102,7 +102,7 @@ export default async function AccountOverviewPage({
           <Link href="/hesap/davet" className="btn btn-ghost shrink-0 !py-2 !text-xs">Davet et →</Link>
         </div>
         <div className="mt-3 max-w-md">
-          <CopyField value={`https://tikmax.tr/giris?ref=${user.referralCode}`} />
+          <CopyField value={`https://tikbox.tr/giris?ref=${user.referralCode}`} />
         </div>
       </div>
 

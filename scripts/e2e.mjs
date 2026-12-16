@@ -15,7 +15,7 @@ const PG_PORT = 54401;
 const APP_PORT = 3111;
 const SMTP_PORT = 2525;
 const BASE = `http://127.0.0.1:${APP_PORT}`;
-const DBURL = `postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/tikmax`;
+const DBURL = `postgresql://postgres:postgres@127.0.0.1:${PG_PORT}/tikbox`;
 const STRIPE_SECRET = "whsec_test_secret_123";
 const PAYTR = { id: "123456", key: "test_merchant_key", salt: "test_merchant_salt" };
 
@@ -98,8 +98,8 @@ async function call(jar, method, path, body, extra = {}) {
   const res = await fetch(BASE + path, { method, headers, body: payload, redirect: "manual" });
   const set = res.headers.getSetCookie?.() ?? [];
   for (const c of set) {
-    const m = /^tikmax_session=([^;]*)/.exec(c);
-    if (m) jar.cookie = m[1] ? `tikmax_session=${m[1]}` : "";
+    const m = /^tikbox_session=([^;]*)/.exec(c);
+    if (m) jar.cookie = m[1] ? `tikbox_session=${m[1]}` : "";
   }
   let json = null; const text = await res.text();
   try { json = JSON.parse(text); } catch { /* düz metin */ }
@@ -128,7 +128,7 @@ rmSync("/tmp/pgdata_e2e", { recursive: true, force: true });
 pgServer = new EmbeddedPostgres({ databaseDir: "/tmp/pgdata_e2e", user: "postgres", password: "postgres", port: PG_PORT, persistent: false, createPostgresUser: true });
 await pgServer.initialise();
 await pgServer.start();
-await pgServer.createDatabase("tikmax");
+await pgServer.createDatabase("tikbox");
 pg = new Client({ connectionString: DBURL });
 await pg.connect();
 await pg.query(`create schema if not exists auth; create or replace function auth.uid() returns uuid language sql as $$ select null::uuid $$; create publication supabase_realtime;`);
@@ -151,7 +151,7 @@ check("Tüm tablolarda RLS açık", (await one(`select count(*)::int c from pg_t
 
 // seed CLI (demo yok)
 const seedRun = spawnSync("npx", ["tsx", "src/db/seed-cli.ts"], { env: { ...process.env, DATABASE_URL: DBURL, NODE_ENV: "production" }, encoding: "utf8" });
-check("npm run seed çalışıyor (üretim: demo YOK)", seedRun.status === 0 && !(await one(`select 1 x from users where email='demo@tikmax.tr'`)), seedRun.stderr?.slice(0, 200));
+check("npm run seed çalışıyor (üretim: demo YOK)", seedRun.status === 0 && !(await one(`select 1 x from users where email='demo@tikbox.tr'`)), seedRun.stderr?.slice(0, 200));
 
 // fiyatlar (kullanıcının yapacağı işlem)
 await pg.query(`update plan_prices set amount_cents=59900 where currency='TRY' and plan_id=(select id from plans where slug='tam-erisim')`);
@@ -163,7 +163,7 @@ console.log("Uygulama başlatılıyor (next start)…");
 const env = {
   ...process.env, DATABASE_URL: DBURL, PORT: String(APP_PORT), NODE_ENV: "production",
   NEXT_PUBLIC_SITE_URL: BASE, TRUST_PROXY: "1",
-  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), EMAIL_FROM: "TikMax <no-reply@test.local>",
+  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), EMAIL_FROM: "TikBox <no-reply@test.local>",
   PAYMENTS_ENABLED: "bank,crypto,stripe,paytr", PAYMENTS_ALLOW_SIMULATED: "1",
   STRIPE_SECRET_KEY: "sk_test_dummy", STRIPE_WEBHOOK_SECRET: STRIPE_SECRET,
   PAYTR_MERCHANT_ID: PAYTR.id, PAYTR_MERCHANT_KEY: PAYTR.key, PAYTR_MERCHANT_SALT: PAYTR.salt,
@@ -600,8 +600,8 @@ sec("14) Hesap devralma (claim) kapatıldı / lisans taşıma");
 
 sec("15-19) Güvenlik");
 {
-  const lg = await call(newJar(), "POST", "/api/admin/login", { password: "tikmax2026" });
-  check("tikmax2026 ile admin girişi imkânsız (rota yok)", lg.status === 404 || lg.status === 405);
+  const lg = await call(newJar(), "POST", "/api/admin/login", { password: "tikbox2026" });
+  check("tikbox2026 ile admin girişi imkânsız (rota yok)", lg.status === 404 || lg.status === 405);
   const user = await makeUser();
   const g1 = await call(user.jar, "POST", "/api/admin/games", { title: "Hack", slug: "hack-oyunu" });
   const g2 = await call(newJar(), "POST", "/api/admin/games", { title: "Hack", slug: "hack-oyunu" });
@@ -614,12 +614,12 @@ sec("15-19) Güvenlik");
   }
   check("Admin API'leri (orders/coupons/payment-settings) role=user için 403", true);
   const adminPage = await call(user.jar, "GET", "/admin");
-  check("/admin sayfası yönetici olmayana içerik göstermez", adminPage.status === 200 && !adminPage.text.includes("TikMax kontrol paneli") && adminPage.text.includes("Yönetici yetkisi"));
+  check("/admin sayfası yönetici olmayana içerik göstermez", adminPage.status === 200 && !adminPage.text.includes("TikBox kontrol paneli") && adminPage.text.includes("Yönetici yetkisi"));
   const anon = await call(newJar(), "GET", "/admin");
   check("/admin girişsiz → giriş sayfasına yönlendirir", anon.status >= 300 && anon.status < 400);
 
-  const demo = await call(newJar(), "POST", "/api/auth/login", { email: "demo@tikmax.tr", password: "tikmax123" });
-  check("Boş veritabanında demo@tikmax.tr ile giriş BAŞARISIZ", demo.status === 401);
+  const demo = await call(newJar(), "POST", "/api/auth/login", { email: "demo@tikbox.tr", password: "tikbox123" });
+  check("Boş veritabanında demo@tikbox.tr ile giriş BAŞARISIZ", demo.status === 401);
 
   // oturum token'ı DB'de özet
   const sess = await one(`select token from sessions where user_id=$1 limit 1`, [user.id]);
@@ -683,7 +683,7 @@ sec("15-19) Güvenlik");
   const homeText = await home.text();
   check("Landing'de uydurma sayılar YOK (8.600, 242.067.638, 127 oyun)", !/8\.?600|242\.067\.638|127 oyun/.test(homeText));
   const lp = await call(newJar(), "GET", "/giris");
-  check("Giriş sayfasında demo hesap bilgisi YOK", !/tikmax123|demo@tikmax/.test(lp.text));
+  check("Giriş sayfasında demo hesap bilgisi YOK", !/tikbox123|demo@tikbox/.test(lp.text));
   const odeme = await call(newJar(), "GET", "/odeme?plan=tam-erisim");
   check("/odeme girişsiz → girişe yönlendirir", odeme.status >= 300 && odeme.status < 400);
   const vu = await makeUser();

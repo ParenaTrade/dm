@@ -6,7 +6,7 @@ import { effectiveStatus, getOrderForUser } from "@/lib/payments/orders";
 import { PaytrFrame } from "@/components/checkout/paytr-frame";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Kart ile ödeme — TikMax" };
+export const metadata = { title: "Kart ile ödeme — TikBox" };
 
 export default async function PaytrPage({ params }: { params: Promise<{ orderNo: string }> }) {
   const { orderNo } = await params;

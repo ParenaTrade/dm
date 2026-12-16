@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { VerifyClient } from "./verify-client";
 
-export const metadata = { title: "E-posta doğrulama — TikMax" };
+export const metadata = { title: "E-posta doğrulama — TikBox" };
 
 export default function VerifyPage() {
   return (

@@ -17,7 +17,7 @@ export const cryptoProvider: PaymentProvider = {
           price_amount: order.amountCents / 100,
           price_currency: order.currency.toLowerCase(),
           order_id: order.orderNo,
-          order_description: `TikMax ${order.planSlug}`,
+          order_description: `TikBox ${order.planSlug}`,
           ipn_callback_url: `${ctx.baseUrl}/api/webhooks/nowpayments`,
           success_url: `${ctx.baseUrl}/odeme/siparis/${order.orderNo}`,
           cancel_url: `${ctx.baseUrl}/odeme/siparis/${order.orderNo}`,

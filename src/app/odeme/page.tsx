@@ -6,7 +6,7 @@ import { listAvailableMethods } from "@/lib/payments";
 import { CheckoutForm } from "@/components/checkout-form";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Ödeme — TikMax" };
+export const metadata = { title: "Ödeme — TikBox" };
 
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ plan?: string; game?: string }> }) {
   const { plan: planSlug, game: gameSlug } = await searchParams;
