@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 const FAQ = [
   {
     q: "TikTok oyunlarını yayına eklemek için ek program gerekiyor mu?",
-    a: "Hayır. TikMax oyunları tarayıcı üzerinde çalışır ve TikTok LIVE Studio ya da TikTok uygulamasının ekran paylaşımı ile yayına eklenir. TikTokFinity gibi ek programlar gerekmez; Maxi Widget da platforma dahildir.",
+    a: "Hayır. TikBox oyunları tarayıcı üzerinde çalışır ve TikTok LIVE Studio ya da TikTok uygulamasının ekran paylaşımı ile yayına eklenir. TikTokFinity gibi ek programlar gerekmez; Maxi Widget da platforma dahildir.",
   },
   {
     q: "Telefondan yayın yapabilir miyim?",
@@ -71,7 +71,7 @@ export default async function HomePage() {
             <h1 className="mt-3 text-balance text-[2.6rem] font-extrabold leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl lg:text-[4.4rem]">
               Yayınını oyuna çevir,
               <br />
-              TikMax ile <span className="gradient-text">canlı ol.</span>
+              TikBox ile <span className="gradient-text">canlı ol.</span>
             </h1>
             <p className="mt-6 max-w-xl text-pretty text-[0.95rem] leading-relaxed text-white/55 sm:text-base">
               İzleyicilerin yorum, beğeni ve hediyeleriyle oynanan <strong className="font-semibold text-white/85">Türkçe</strong> yayın oyunları.
@@ -381,7 +381,7 @@ export default async function HomePage() {
         <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-white/8 bg-white/[0.02] px-5 py-4 text-center sm:flex-row sm:text-left">
           <p className="text-[0.78rem] text-white/45">
             {streamers.length > 0
-              ? <>Yayıncı etkinlik özeti: <strong className="text-white/80">{formatNumber(streamers.reduce((total, item) => total + item.viewers, 0))}</strong> izleyici şu anda TikMax yayınlarını izliyor.</>
+              ? <>Yayıncı etkinlik özeti: <strong className="text-white/80">{formatNumber(streamers.reduce((total, item) => total + item.viewers, 0))}</strong> izleyici şu anda TikBox yayınlarını izliyor.</>
               : <>Kurulumda takıldın mı? Destek ekibi yardımcı olur.</>}
           </p>
           <Link href="/destek" className="text-[0.78rem] font-semibold text-[#ff8aa5] hover:text-white">
