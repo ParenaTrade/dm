@@ -2872,7 +2872,7 @@ function AnalyticsSection({ d, lang, range }: { d: BD; lang: Lang; range: number
           <AreaLine
             labels={labels}
             series={[
-              { name: "Görüntüleme", data: m.views14, color: "#12212f" },
+              { name: "Görüntüleme", data: m.views14, color: "#ff8a5c" },
               { name: "Tıklama", data: m.clicks14, color: "#d6362b" },
               { name: "QR okutma", data: m.series14, color: "#1f6f4a" },
             ]}

@@ -26,7 +26,7 @@ export { Icon };
  * ================================================================== */
 
 export function BrandMark({ size = 30, tone = "accent" }: { size?: number; tone?: "accent" | "light" | "ink" }) {
-  const fill = tone === "light" ? "#ffffff" : tone === "ink" ? "var(--color-ink)" : "var(--color-accent)";
+  const fill = tone === "light" ? "#ffffff" : tone === "ink" ? "#f6f3fb" : "var(--color-accent)";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
       <rect x="1.5" y="1.5" width="29" height="29" rx="9" fill={fill} />
@@ -1468,16 +1468,16 @@ export function MapSketch({ district, city }: { district: string; city: string }
     <div className="relative overflow-hidden border-2 border-line bg-canvas-2">
       <svg viewBox="0 0 480 260" className="h-full w-full" role="img" aria-label={`${district} krokisi`}>
         <rect width="480" height="260" fill="#eae0ce" />
-        <g stroke="#12212f" strokeOpacity="0.12" strokeWidth="1">
+        <g stroke="#f6f3fb" strokeOpacity="0.12" strokeWidth="1">
           {Array.from({ length: 10 }).map((_, i) => <line key={`h${i}`} x1="0" y1={i * 26} x2="480" y2={i * 26} />)}
           {Array.from({ length: 16 }).map((_, i) => <line key={`v${i}`} x1={i * 30} y1="0" x2={i * 30} y2="260" />)}
         </g>
-        <path d="M0 168 C 90 150, 150 196, 230 178 S 380 140, 480 158" stroke="#12212f" strokeOpacity="0.45" strokeWidth="9" fill="none" />
-        <path d="M120 0 L 138 260" stroke="#12212f" strokeOpacity="0.3" strokeWidth="6" fill="none" />
-        <path d="M330 0 L 312 260" stroke="#12212f" strokeOpacity="0.3" strokeWidth="6" fill="none" />
+        <path d="M0 168 C 90 150, 150 196, 230 178 S 380 140, 480 158" stroke="#f6f3fb" strokeOpacity="0.45" strokeWidth="9" fill="none" />
+        <path d="M120 0 L 138 260" stroke="#f6f3fb" strokeOpacity="0.3" strokeWidth="6" fill="none" />
+        <path d="M330 0 L 312 260" stroke="#f6f3fb" strokeOpacity="0.3" strokeWidth="6" fill="none" />
         <circle cx="228" cy="128" r="26" fill="#d6362b" fillOpacity="0.16" />
         <path d="M228 100c-11 0-20 9-20 20 0 15 20 34 20 34s20-19 20-34c0-11-9-20-20-20z" fill="#d6362b" />
-        <circle cx="228" cy="120" r="7" fill="#fbf7ef" />
+        <circle cx="228" cy="120" r="7" fill="#12101b" />
       </svg>
       <div className="absolute bottom-3 left-3 border-2 border-line bg-surface/95 px-3 py-1.5">
         <p className="text-[0.72rem] font-bold">{district}</p>

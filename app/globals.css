@@ -1,35 +1,42 @@
 @import "tailwindcss";
 
 @theme {
+  /* Tikbox koyu tema: yazı/kenarlık renkleri zeminden ayrı */
+  --text-color-ink: #f6f3fb;
+  --text-color-ink-700: #d9d4e4;
+  --text-color-surface: #f6f3fb;
+  --text-color-canvas: #f6f3fb;
+  --border-color-ink: #6d6780;
+
   /* ---------------- KAĞIT / MÜREKKEP YÜZEYLERİ ---------------- */
-  --color-surface: #fbf7ef;
-  --color-canvas: #f4ede1;
-  --color-canvas-2: #eae0ce;
-  --color-line: #d9ccb4;
-  --color-line-soft: #e7ddcb;
+  --color-surface: #12101b;
+  --color-canvas: #07060b;
+  --color-canvas-2: #17131f;
+  --color-line: #2b2736;
+  --color-line-soft: #221e2c;
 
   /* ---------------- MÜREKKEP ---------------- */
-  --color-ink: #12212f;
-  --color-ink-700: #24384c;
-  --color-ink-500: #46596d;
-  --color-muted: #7a7163;
-  --color-muted-2: #a2988a;
+  --color-ink: #17131f;
+  --color-ink-700: #241e31;
+  --color-ink-500: #b9b3c7;
+  --color-muted: #9d97ad;
+  --color-muted-2: #77718a;
 
   /* ---------------- DAMPING KIRMIZISI (aksan) ---------------- */
-  --color-accent: #d6362b;
-  --color-accent-600: #b3271e;
-  --color-accent-700: #8f1d16;
-  --color-accent-soft: #f6e0dc;
+  --color-accent: #ff2d5e;
+  --color-accent-600: #e61e50;
+  --color-accent-700: #ff8aa8;
+  --color-accent-soft: #3a1220;
 
   /* ---------------- ANLAM RENKLERİ ---------------- */
-  --color-positive: #1f6f4a;
-  --color-positive-soft: #dcebe2;
-  --color-warning: #9a6b07;
-  --color-warning-soft: #f6e9cc;
-  --color-info: #2c4a7c;
-  --color-info-soft: #dde5f2;
-  --color-danger: #b4231a;
-  --color-danger-soft: #f7dfdc;
+  --color-positive: #3ecf8e;
+  --color-positive-soft: #10291f;
+  --color-warning: #f2b84b;
+  --color-warning-soft: #2e2410;
+  --color-info: #7aa7ff;
+  --color-info-soft: #131d36;
+  --color-danger: #ff6b6b;
+  --color-danger-soft: #35141a;
   --color-amber: #e8a317;
 
   --font-display: "Bricolage Grotesque", "Arial Black", sans-serif;
@@ -39,8 +46,8 @@
   --radius-card: 4px;
   --radius-field: 3px;
 
-  --shadow-card: 4px 4px 0 0 rgba(18, 33, 47, 0.07);
-  --shadow-pop: 7px 7px 0 0 rgba(18, 33, 47, 0.85);
+  --shadow-card: 4px 4px 0 0 rgba(255, 255, 255, 0.07);
+  --shadow-pop: 7px 7px 0 0 rgba(255, 255, 255, 0.85);
 }
 
 html {
@@ -50,13 +57,13 @@ html {
 
 body {
   background-color: var(--color-canvas);
-  color: var(--color-ink);
+  color: #f6f3fb;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(214, 54, 43, 0.045), transparent 42%),
-    radial-gradient(circle at 88% 72%, rgba(18, 33, 47, 0.05), transparent 40%),
+    radial-gradient(circle at 12% 18%, rgba(255, 45, 94, 0.045), transparent 42%),
+    radial-gradient(circle at 88% 72%, rgba(255, 255, 255, 0.05), transparent 40%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
 }
 
@@ -99,12 +106,12 @@ h1, h2, h3, h4, .display {
 }
 
 .dot-map {
-  background-image: radial-gradient(rgba(18, 33, 47, 0.16) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
   background-size: 10px 10px;
 }
 
 /* kesikli evrak çizgisi */
-.dashed-rule { border-top: 1.5px dashed rgba(18, 33, 47, 0.32); }
+.dashed-rule { border-top: 1.5px dashed rgba(255, 255, 255, 0.32); }
 
 /* termal fiş perfore kenarı */
 .perforated-top {
@@ -123,7 +130,7 @@ h1, h2, h3, h4, .display {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   transform: rotate(-6deg);
-  box-shadow: inset 0 0 0 1px rgba(214, 54, 43, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(255, 45, 94, 0.35);
 }
 
 /* ---------------- hareket ---------------- */
@@ -135,9 +142,9 @@ h1, h2, h3, h4, .display {
 @keyframes dv-toast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes dv-spin { to { transform: rotate(360deg); } }
 @keyframes dv-pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(214, 54, 43, 0.4); }
-  70% { box-shadow: 0 0 0 12px rgba(214, 54, 43, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(214, 54, 43, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(255, 45, 94, 0.4); }
+  70% { box-shadow: 0 0 0 12px rgba(255, 45, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 45, 94, 0); }
 }
 @keyframes dv-stamp {
   0% { opacity: 0; transform: rotate(-6deg) scale(1.4); }
@@ -168,7 +175,7 @@ h1, h2, h3, h4, .display {
 .draw-line { animation: dv-draw 0.9s cubic-bezier(0.22, 0.72, 0.24, 1) both; }
 
 .skeleton {
-  background: linear-gradient(90deg, #eae0ce 0%, #f4ede1 45%, #eae0ce 90%);
+  background: linear-gradient(90deg, #17131f 0%, #241e31 45%, #17131f 90%);
   background-size: 420px 100%;
   animation: dv-shimmer 1.5s linear infinite;
 }
@@ -178,7 +185,7 @@ h1, h2, h3, h4, .display {
   background: var(--color-surface);
   /* Kart zemini açık (krem); renk ANCAK miras alınırsa (ör. koyu hero'daki
      text-white) beyaz üstünde beyaz metin oluşur. Kart kendi mürekkebini taşır. */
-  color: var(--color-ink);
+  color: #f6f3fb;
   border: 2px solid var(--color-line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
@@ -187,7 +194,7 @@ h1, h2, h3, h4, .display {
 .hover-lift { transition: transform 0.22s cubic-bezier(0.22, 0.72, 0.24, 1), box-shadow 0.22s ease, border-color 0.22s ease; }
 .hover-lift:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 0 rgba(214, 54, 43, 0.22);
+  box-shadow: 6px 6px 0 0 rgba(255, 45, 94, 0.22);
   border-color: var(--color-ink-500);
 }
 
@@ -201,7 +208,7 @@ h1, h2, h3, h4, .display {
 .link-sweep:hover { background-size: 100% 1.5px; }
 
 .thin-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-.thin-scroll::-webkit-scrollbar-thumb { background: #cbbda3; border-radius: 999px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: #3a3449; border-radius: 999px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
@@ -212,4 +219,14 @@ h1, h2, h3, h4, .display {
   .line-mask > span, .anim-rise, .anim-toast, .anim-marquee, .anim-stamp,
   .scanline, .pulse-ring, .bar-grow, .skeleton, .flow-line, .draw-line { animation: none !important; }
   .hover-lift:hover { transform: none; }
+}
+
+/* ---------- Tikbox: koyu zemin ve kar ---------- */
+:root { color-scheme: dark; }
+body { color: #f6f3fb; }
+.snow-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+@media print {
+  :root { color-scheme: light; --color-surface: #fff; --color-canvas: #fff; --text-color-ink: #111; --text-color-ink-700: #222; --color-ink-500: #333; --color-muted: #555; }
+  body { color: #111; background: #fff; }
+  .snow-canvas { display: none; }
 }

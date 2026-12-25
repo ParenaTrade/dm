@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { SnowEffect } from "@/components/SnowEffect";
 import { FallbackCoverProvider } from "@/components/FallbackCover";
 import { getSiteMedia } from "@/lib/queries";
 
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body className="min-h-screen bg-canvas text-ink antialiased">
         <FallbackCoverProvider url={media["home.cover.fallback"]?.url}>{children}</FallbackCoverProvider>
+        <SnowEffect />
       </body>
     </html>
   );
