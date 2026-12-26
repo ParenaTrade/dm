@@ -80,18 +80,17 @@ export default async function CampaignDetail({ params }: P) {
           {/* SOL */}
           <div>
             <div className="card overflow-hidden p-0">
-              <div className="relative h-[280px] sm:h-[380px]">
-                <img src={c.imageUrl ?? d.business?.coverImage ?? fallbackCover} alt={c.title} className="h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/10 to-transparent" />
-                <div className="absolute left-5 top-5 flex flex-col items-start gap-2">
+              <div className="aspect-[1.9/1] w-full bg-canvas-2">
+                <img src={c.imageUrl ?? d.business?.coverImage ?? fallbackCover} alt={c.title} className="h-full w-full object-contain" />
+              </div>
+              <div className="px-6 pt-5">
+                <div className="mb-3 flex flex-wrap gap-2 empty:hidden">
                   {c.isSponsored ? <Badge tone="neutral" className="!bg-surface/95">Sponsorlu</Badge> : null}
                   {left !== null && left >= 0 && left <= 5 ? <Badge tone="warning">{left} gün kaldı</Badge> : null}
                 </div>
-                <div className="absolute inset-x-5 bottom-5">
-                  <span className="inline-block rounded-[3px] bg-accent px-4 py-2.5 font-display text-[1.6rem] font-extrabold leading-none text-white">
+                <span className="inline-block rounded-[3px] bg-accent px-4 py-2.5 font-display text-[1.6rem] font-extrabold leading-none text-white">
                     {c.discountPercent > 0 ? `%${c.discountPercent} İndirim` : `${money(c.discountAmountCents, cur, locale.lang)} indirim`}
                   </span>
-                </div>
               </div>
 
               <div className="p-6">
