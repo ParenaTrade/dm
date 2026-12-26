@@ -9,6 +9,7 @@ import { Icon } from "@/components/icons";
 import { CampaignCardView } from "@/components/discovery";
 import VoiceAssistant from "@/components/voice";
 import LiveSupport from "@/components/LiveSupport";
+import { findSite } from "@/lib/site";
 import MenuCart from "@/components/MenuCart";
 import { ensureSeeded, getBusinessBySlug, getSiteMedia, orderCapacityAvailable, trackEvent } from "@/lib/queries";
 import { DEFAULT_COVER } from "@/lib/siteMedia";
@@ -40,6 +41,8 @@ export default async function BusinessPage({ params }: P) {
   const [user, locale] = await Promise.all([currentUser(), getLocale()]);
   await trackEvent("business_view", { businessId: d.biz.id, userId: user?.id ?? null, meta: { slug } });
 
+  const site = await findSite(d.biz.id);
+  const siteUrl = site?.published ? (site.domain ? `https://${site.domain}` : `/site/${site.business_id}`) : null;
   const b = d.biz;
   // Paket sipariş kotası + bakiye bittiyse sipariş akışı "şu an sipariş almıyor" durumuna geçer.
   const hasOrderCapacity = await orderCapacityAvailable(b.id);
@@ -102,7 +105,7 @@ export default async function BusinessPage({ params }: P) {
                   title="Menüden seç, sesle ya da sepetle sipariş ver"
                   desc="Gel-al, rezerve veya adrese teslim. Ödeme kapıda/iş yerinde işletmeye yapılır; DampingVar ödeme almaz."
                 />
-                <MenuCart
+                {siteUrl ? <a href={siteUrl} className="mt-4 inline-block rounded-[4px] bg-accent px-4 py-3 font-semibold text-white">İşletme web sitesini görüntüle</a> : <MenuCart
                   business={{
                     id: b.id,
                     name: b.name,
@@ -124,7 +127,7 @@ export default async function BusinessPage({ params }: P) {
                   user={user ? { name: user.name, phone: user.phone, address: user.address } : null}
                   currency={cur}
                   lang={locale.lang}
-                />
+                />}
               </div>
             ) : null}
 

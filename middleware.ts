@@ -73,6 +73,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  // İşletme alan adı: yalnız MAIN_HOSTS tanımlıysa ve istek o listede değilse.
+  const main = (process.env.MAIN_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean);
+  const host = (request.headers.get("host") ?? "").split(":")[0].replace(/^www\./, "");
+  if (main.length && !main.includes(host) && !/^\/(api|giris|kayit|auth|panel|yasal)(\/|$)/.test(pathname)) {
+    const target = request.nextUrl.clone();
+    target.pathname = pathname === "/" ? `/site/${host}` : pathname === "/admin" ? "/panel/site" : "/";
+    const res = pathname === "/" ? NextResponse.rewrite(target, { request }) : NextResponse.redirect(target);
+    for (const c of response.cookies.getAll()) res.cookies.set(c);
+    return res;
+  }
+
   return response;
 }
 
