@@ -88,7 +88,7 @@ export function DashShell({
                     <li key={n.key}>
                       <button
                         onClick={() => {
-                          (n.key === "talepler" ? window.location.assign("/panel/talepler") : onSection(n.key));
+                          ((n.key === "talepler" || n.key === "site") ? window.location.assign(`/panel/${n.key}`) : onSection(n.key));
                           setDrawer(false);
                         }}
                         aria-current={active ? "page" : undefined}
@@ -189,7 +189,7 @@ export function DashShell({
             return (
               <li key={n.key} className="flex-1">
                 <button
-                  onClick={() => (n.key === "talepler" ? window.location.assign("/panel/talepler") : onSection(n.key))}
+                  onClick={() => ((n.key === "talepler" || n.key === "site") ? window.location.assign(`/panel/${n.key}`) : onSection(n.key))}
                   aria-current={active ? "page" : undefined}
                   className={`flex w-full flex-col items-center gap-1 px-1 py-2.5 text-[0.62rem] font-semibold ${
                     active ? "text-accent" : "text-muted"

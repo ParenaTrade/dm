@@ -43,6 +43,7 @@ export const ADMIN_NAV: NavItem[] = [
   { key: "reports", label: "Raporlar", icon: <Icon.layers size={16} />, group: "Operasyon" },
   { key: "fraud", label: "Fraud ve Kötüye Kullanım", icon: <Icon.alert size={16} />, group: "Operasyon" },
   { key: "orders", label: "Siparişler", icon: <Icon.receipt size={16} />, group: "Operasyon" },
+  { key: "site", label: "Web Siteleri", icon: <Icon.globe size={16} />, group: "Operasyon" },
   { key: "importBusinesses", label: "İşletme İçe Aktarma", icon: <Icon.upload size={16} />, group: "Operasyon" },
   { key: "settings", label: "Sistem Ayarları", icon: <Icon.settings size={16} />, group: "Operasyon" },
   { key: "audit", label: "Denetim Kayıtları", icon: <Icon.lock size={16} />, group: "Operasyon" },

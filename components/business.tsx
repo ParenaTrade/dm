@@ -35,6 +35,7 @@ export const BUSINESS_NAV: NavItem[] = [
   { key: "plans", label: "Planlar ve Hizmetler", icon: <Icon.layers size={16} />, group: "Faturalandırma" },
   { key: "invoices", label: "Faturalar", icon: <Icon.receipt size={16} />, group: "Faturalandırma" },
   { key: "talepler", label: "Talepler ve Canlı Destek", icon: <Icon.users size={16} />, group: "Operasyon" },
+  { key: "site", label: "Web Sitem", icon: <Icon.layers size={16} />, group: "Operasyon" },
   { key: "settings", label: "Ayarlar", icon: <Icon.settings size={16} />, group: "Faturalandırma" },
 ];
 
