@@ -46,7 +46,7 @@ export function CustomerDash({ user, data, campaigns, locale, initial, offers = 
   );
 }
 
-export function BusinessDash({ user, data, locale, initial, videos = [], range = 14, media = {} }: {
+export function BusinessDash({ user, data, locale, initial, videos = [], range = 14, media = {}, slots = {} }: {
   user: NonNullable<SessionLite>;
   data: NonNullable<Awaited<ReturnType<typeof import("@/lib/queries").getBusinessData>>>;
   locale: Loc;
@@ -54,6 +54,7 @@ export function BusinessDash({ user, data, locale, initial, videos = [], range =
   videos?: import("@/components/business").StudioVideo[];
   range?: number;
   media?: SiteMediaMap;
+  slots?: Record<string, React.ReactNode>;
 }) {
   return (
     <ToastProvider>
@@ -64,13 +65,13 @@ export function BusinessDash({ user, data, locale, initial, videos = [], range =
         user={user}
         variant="business"
         businessName={data.biz.name}
-        render={(s) => (<>{s === "overview" || s === "studio" ? <PanelMedia media={media} area="business" /> : null}<BusinessDashboard data={data} lang={locale.lang} currency={locale.currency} section={s} videos={videos} range={range} /></>)}
+        render={(s) => slots[s] ?? (<>{s === "overview" || s === "studio" ? <PanelMedia media={media} area="business" /> : null}<BusinessDashboard data={data} lang={locale.lang} currency={locale.currency} section={s} videos={videos} range={range} /></>)}
         titles={{
           overview: ["Genel bakış", "Ölçülen olaylar: gösterim, tıklama, ziyaret, QR okutma, doğrulanmış kullanım"],
           profile: ["İşletme profili", ""], campaigns: ["Kampanyalar", ""], qr: ["QR kampanyaları", ""],
           traffic: ["Müşteri trafiği", ""], referrals: ["Yönlendirme etkinliği", ""], advertising: ["Reklam", ""],
           ai: ["AI Pazarlama", ""], growth: ["28 Günlük Büyüme Programı", ""],
-          studio: ["Video ve İçerik Stüdyosu", "Storyboard, altyazı ve hizmet talepleri"], analytics: ["Analitik", ""],
+          studio: ["Video ve İçerik Stüdyosu", "Storyboard, altyazı ve hizmet talepleri"], analytics: ["Analitik", ""], site: ["Web Sitem", ""], talepler: ["Talepler ve Canlı Destek", ""],
           plans: ["Planlar ve hizmetler", ""], invoices: ["Faturalar", ""], settings: ["Ayarlar", ""],
         }}
       />
@@ -78,7 +79,7 @@ export function BusinessDash({ user, data, locale, initial, videos = [], range =
   );
 }
 
-export function AdminDash({ user, data, locale, initial, affiliate, media = {}, videos = [] }: {
+export function AdminDash({ user, data, locale, initial, affiliate, media = {}, videos = [], slots = {} }: {
   user: NonNullable<SessionLite>;
   data: Awaited<ReturnType<typeof import("@/lib/queries").getAdminData>>;
   locale: Loc;
@@ -86,6 +87,7 @@ export function AdminDash({ user, data, locale, initial, affiliate, media = {}, 
   affiliate: Awaited<ReturnType<typeof import("@/lib/queries").getAffiliateData>>;
   media?: SiteMediaMap;
   videos?: AdminVideo[];
+  slots?: Record<string, React.ReactNode>;
 }) {
   return (
     <ToastProvider>
@@ -96,9 +98,9 @@ export function AdminDash({ user, data, locale, initial, affiliate, media = {}, 
         user={user}
         variant="admin"
         businessName="DampingVar Platform"
-        render={(s) => <AdminDashboard data={data} lang={locale.lang} currency={locale.currency} section={s} affiliate={affiliate} media={media} videos={videos} />}
+        render={(s) => slots[s] ?? <AdminDashboard data={data} lang={locale.lang} currency={locale.currency} section={s} affiliate={affiliate} media={media} videos={videos} />}
         titles={{
-          overview: ["Platform özeti", ""], customers: ["Müşteriler", ""], businesses: ["İşletmeler ve markalar", ""],
+          overview: ["Platform özeti", ""], site: ["Web Siteleri", ""], customers: ["Müşteriler", ""], businesses: ["İşletmeler ve markalar", ""],
           moderation: ["Kampanya moderasyonu", ""], siteMedia: ["Site görsel ve video", "Anasayfa, müşteri ve işletme paneli · store-media"], qr: ["QR etkinliği", ""], referrals: ["Yönlendirme izleme", ""],
           bonusRules: ["Damping Bonus kuralları", ""], ads: ["Reklam paketleri", ""], ai: ["AI pazarlama hizmetleri", ""],
           fees: ["Hizmet bedelleri", ""], invoices: ["Faturalar", ""], statement: ["Hesap ekstresi", ""], balances: ["Hesap bakiyeleri", ""], analytics: ["Analitik", ""],

@@ -8,12 +8,12 @@ async function ctx() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect("/giris");
   const { data } = await db.from("business_staff").select("business_id").eq("user_id", user.id).eq("active", true).limit(1).maybeSingle();
-  if (!data) redirect("/panel");
-  return { db, biz: data.business_id as string };
+  return { db, biz: (data?.business_id ?? "") as string };
 }
 async function act(fd: FormData) {
   "use server";
   const { db, biz } = await ctx();
+  if (!biz) return;
   const v = (k: string) => String(fd.get(k) ?? "").trim();
   const op = v("op");
   if (op === "close") await db.from("leads").update({ status: "kapandi" }).eq("id", v("id")).eq("business_id", biz);
@@ -27,11 +27,12 @@ async function act(fd: FormData) {
   if (op === "quote") await db.from("supply_requests").insert({ business_id: biz, offer_id: v("id") });
   if (op === "campaign") await db.from("broadcasts").insert({ business_id: biz, body: v("body") });
   if (op === "item") await db.from("supply_items").insert({ business_id: biz, name: v("name"), monthly_qty: Number(v("qty")), current_price: Number(v("cur")), offer_price: v("offer") ? Number(v("offer")) : null, supplier: v("supplier") });
-  revalidatePath("/panel/talepler");
+  revalidatePath("/panel");
 }
 
 export default async function Page() {
   const { db, biz } = await ctx();
+  if (!biz) return <p className="p-4 text-sm">Bu hesaba bağlı işletme yok.</p>;
   const { data: leads } = await db.from("leads").select("*").eq("business_id", biz).order("created_at", { ascending: false }).limit(50);
   const { data: items } = await db.from("supply_items").select("*").eq("business_id", biz);
   const i = "rounded border px-2 py-1 text-sm", btn = "rounded bg-black px-3 py-1 text-sm text-white";

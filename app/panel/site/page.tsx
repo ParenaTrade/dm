@@ -11,8 +11,8 @@ async function save(fd: FormData) {
   const { data: admin } = await db.rpc("is_admin");
   if (admin) Object.assign(row, { paid_until: v("paid") || null, published: fd.get("published") === "on" });
   const { error } = await db.from("business_sites").upsert(row); // yetki RLS'te
-  revalidatePath("/panel/site");
-  redirect(`/panel/site?m=${error ? "hata" : "ok"}`);
+  revalidatePath("/panel");
+  redirect(`${admin ? "/admin" : "/panel"}?s=site&m=${error ? "hata" : "ok"}`);
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string }> }) {

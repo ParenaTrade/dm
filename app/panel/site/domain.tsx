@@ -10,8 +10,8 @@ async function connect(fd: FormData) {
   if (!user) redirect("/giris?next=/panel/site");
   const id = String(fd.get("id"));
   const domain = String(fd.get("domain") ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
-  const back = (m: string): never => redirect(`/panel/site?m=${m}`);
   const { data: admin } = await db.rpc("is_admin");
+  const back = (m: string): never => redirect(`${admin ? "/admin" : "/panel"}?s=site&m=${m}`);
   const { data: staff } = await db.from("business_staff").select("role").eq("user_id", user.id).eq("business_id", id).eq("active", true).maybeSingle();
   if (!admin && !["owner", "manager"].includes(staff?.role ?? "")) back("yetki");
   const main = (process.env.MAIN_HOSTS ?? "").split(",").map((h) => h.trim());

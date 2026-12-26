@@ -3,6 +3,8 @@ import { getSessionUser } from "@/lib/authz";
 import { getBusinessData, getSiteMedia, listBusinesses, listVideos } from "@/lib/queries";
 import { getLocale } from "@/lib/locale";
 import { BusinessDash } from "@/components/dashpages";
+import SiteSettings from "./site/page";
+import Requests from "./talepler/page";
 import { PublicShell, type SessionLite } from "@/components/Shell";
 import { Button } from "@/components/ds";
 
@@ -89,6 +91,10 @@ export default async function PanelPage({
         referralCode: user.referralCode,
       }}
       data={data}
+      slots={{
+        site: <SiteSettings searchParams={Promise.resolve({ m: typeof sp.m === "string" ? sp.m : undefined })} />,
+        talepler: <Requests />,
+      }}
       locale={locale}
       videos={videos}
       media={media}
