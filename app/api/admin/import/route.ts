@@ -1,6 +1,6 @@
 import { jsonError } from "@/lib/auth-actions";
 import { getSessionUser } from "@/lib/authz";
-import { ImportError, enrichImages, importSelected, listCandidates, markCandidates, searchAndStore } from "@/lib/importers/service";
+import { ImportError, enrichImages, importSelected, importTgoCandidate, listCandidates, markCandidates, searchAndStore } from "@/lib/importers/service";
 import { ALL_IMPORT_CATEGORIES, IMPORT_CATEGORIES } from "@/lib/importers/osm";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const maxDuration = 120;
 const ids = (v: unknown): string[] =>
   Array.isArray(v) ? v.map(String).filter((s) => /^[0-9a-f-]{36}$/i.test(s)).slice(0, 500) : [];
 
-/** İşletme içe aktarma (yalnızca ADMIN). Veri kaynağı: OpenStreetMap (ücretsiz, ODbL). */
+/** İşletme içe aktarma (yalnızca ADMIN). Kaynaklar: OpenStreetMap (ücretsiz, ODbL) ve TGO Yemek restoran sayfaları (ücretsiz scrape). Google Haritalar kazınmaz (kullanım koşulları). */
 export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user || user.role !== "ADMIN") return jsonError(403, "Bu işlem yalnızca platform yöneticileri içindir.");
@@ -23,6 +23,9 @@ export async function POST(req: Request) {
         limit: Number(body.limit) || 400,
       });
       return Response.json({ ok: true, ...r });
+    }
+    if (action === "tgo_fetch") {
+      return Response.json({ ...(await importTgoCandidate(String(body.url ?? ""))) });
     }
     if (action === "enrich") return Response.json({ ok: true, ...(await enrichImages(ids(body.ids))) });
     if (action === "mark") {

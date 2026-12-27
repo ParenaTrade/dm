@@ -2,9 +2,10 @@ import "server-only";
 /**
  * İçe aktarma servisi (yalnızca yönetici oturumuyla; RLS `is_admin()` zaten şart koşar).
  *   search  → OSM'den çek, adayları `import_candidates`a yaz (tekrar çekilenleri günceller)
+ *   tgo     → TGO Yemek restoran URL'sini çek (restoran + menü), aday olarak yaz
  *   enrich  → web sitesi olan adaylar için görsel bağlantısı bul
  *   mark    → seç / reddet / geri al
- *   import  → SEÇİLENLERİ `businesses`a yaz (doğrulanmamış, sipariş almıyor)
+ *   import  → SEÇİLENLERİ `businesses`a yaz (doğrulanmamış, sipariş almıyor; TGO menüsü `products`a)
  */
 import { createClient } from "@/lib/supabase/server";
 import { haversineKm } from "@/lib/geodist";
@@ -12,6 +13,7 @@ import { slugify } from "@/lib/money";
 import { logAudit } from "@/lib/queries";
 import { buildOverpassQuery, fetchOverpass, parseOverpass, resolveArea, type ImportCategory, ALL_IMPORT_CATEGORIES } from "@/lib/importers/osm";
 import { imagesFromWebsite } from "@/lib/importers/images";
+import { fetchTgoRestaurant, TgoError, type TgoMenuItem } from "@/lib/importers/tgo";
 
 type Row = Record<string, unknown>;
 export class ImportError extends Error {
@@ -24,6 +26,21 @@ const norm = (s: string) =>
 export type ImportActor = { email: string; role: string };
 
 let lastSearchAt = 0;
+
+/** Mevcut işletmelerle çakışma: aynı telefon ya da (benzer ad + 120 m). */
+function duplicateOf(c: { name: string; phone: string | null; lat: number | null; lng: number | null }, biz: Row[]): string | null {
+  const cn = norm(c.name);
+  const cp = c.phone?.replace(/\D/g, "").slice(-10);
+  for (const b of biz) {
+    const bp = String(b.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (cp && bp && cp === bp) return String(b.id);
+    const bn = norm(String(b.name ?? ""));
+    if (bn && bn === cn && c.lat != null && c.lng != null && typeof b.lat === "number" && typeof b.lng === "number") {
+      if (haversineKm({ lat: c.lat, lng: c.lng }, { lat: b.lat, lng: b.lng }) < 0.12) return String(b.id);
+    }
+  }
+  return null;
+}
 
 export async function searchAndStore(input: { city: string; district?: string; categories: string[]; limit?: number }) {
   const city = String(input.city ?? "").trim().slice(0, 60);
@@ -46,19 +63,7 @@ export async function searchAndStore(input: { city: string; district?: string; c
   // Mevcut işletmelerle çakışma: aynı telefon ya da (benzer ad + 120 m)
   const { data: existing } = await sb.from("businesses").select("id, name, phone, lat, lng").limit(5000);
   const biz = (existing ?? []) as Row[];
-  const dupOf = (c: (typeof found)[number]): string | null => {
-    const cn = norm(c.name);
-    const cp = c.phone?.replace(/\D/g, "").slice(-10);
-    for (const b of biz) {
-      const bp = String(b.phone ?? "").replace(/\D/g, "").slice(-10);
-      if (cp && bp && cp === bp) return String(b.id);
-      const bn = norm(String(b.name ?? ""));
-      if (bn && (bn === cn) && c.lat != null && c.lng != null && typeof b.lat === "number" && typeof b.lng === "number") {
-        if (haversineKm({ lat: c.lat, lng: c.lng }, { lat: b.lat, lng: b.lng }) < 0.12) return String(b.id);
-      }
-    }
-    return null;
-  };
+  const dupOf = (c: (typeof found)[number]): string | null => duplicateOf(c, biz);
 
   const ids = found.map((c) => c.sourceId);
   const { data: prior } = ids.length
@@ -88,9 +93,62 @@ export async function searchAndStore(input: { city: string; district?: string; c
   return { area: area.label, found: found.length, saved: written, newCount: found.filter((c) => !priorMap.has(c.sourceId)).length };
 }
 
+/**
+ * TGO Yemek restoran sayfasını çeker, adayı `import_candidates`a yazar (kaynak: tgo).
+ * Sayfada olmayan alanlar (telefon, web sitesi...) boş bırakılır; eksikler yanıtta bildirilir.
+ */
+export async function importTgoCandidate(input: string) {
+  let res: Awaited<ReturnType<typeof fetchTgoRestaurant>>;
+  try { res = await fetchTgoRestaurant(input); }
+  catch (e) {
+    if (e instanceof TgoError) throw new ImportError(e.status, e.message);
+    throw new ImportError(502, e instanceof Error ? e.message : "TGO sayfası alınamadı.");
+  }
+  const c = res.candidate;
+  const sb = await createClient();
+
+  const { data: existing } = await sb.from("businesses").select("id, name, phone, lat, lng").limit(5000);
+  const dup = duplicateOf(c, (existing ?? []) as Row[]);
+  const { data: prior } = await sb.from("import_candidates")
+    .select("id, status, image_urls").eq("source", "tgo").eq("source_id", c.sourceId).maybeSingle();
+  const p = (prior ?? null) as Row | null;
+  const keepImgs = Array.isArray(p?.image_urls) && (p!.image_urls as string[]).length > 0;
+
+  const row = {
+    source: "tgo", source_id: c.sourceId, source_url: c.sourceUrl, name: c.name, category: c.category,
+    sector_key: c.sectorKey, address: c.address, district: c.district, city: c.city,
+    quarter: c.quarter, neighborhood: c.neighborhood, lat: c.lat, lng: c.lng,
+    phone: c.phone, website: c.website, opening_hours: c.openingHours,
+    image_urls: keepImgs ? (p!.image_urls as string[]) : c.imageUrls, image_source: c.sourceUrl,
+    menu: c.menu, raw: c.raw, duplicate_of: dup, updated_at: new Date().toISOString(),
+    ...(p ? {} : { status: "NEW" }),
+  };
+  const { data: saved, error } = await sb.from("import_candidates")
+    .upsert(row, { onConflict: "source,source_id" })
+    .select("id, source, source_id, source_url, name, category, address, district, city, neighborhood, phone, website, opening_hours, image_urls, duplicate_of, status")
+    .single();
+  if (error || !saved) throw new ImportError(500, `Kayıt hatası: ${error?.message ?? "aday yazılamadı"}`);
+
+  const missing = [
+    !c.phone ? "telefon" : null, !c.website ? "web sitesi" : null,
+    !c.district ? "ilçe" : null, !c.city ? "il" : null, !c.openingHours ? "çalışma saatleri" : null,
+  ].filter((x): x is string => Boolean(x));
+  return {
+    ok: true,
+    candidate: saved,
+    fetched: {
+      url: c.sourceUrl, menuCategories: c.menu.categories.length, products: c.menu.productCount,
+      bytes: res.bytes, durationMs: res.durationMs,
+    },
+    missing,
+  };
+}
+
 export async function listCandidates(filter: { status?: string; city?: string; q?: string; limit?: number }) {
   const sb = await createClient();
-  let q = sb.from("import_candidates").select("*").order("created_at", { ascending: false }).limit(Math.min(filter.limit ?? 500, 1000));
+  let q = sb.from("import_candidates")
+    .select("id, source, source_id, source_url, name, category, address, district, city, neighborhood, phone, website, opening_hours, image_urls, image_source, duplicate_of, status, raw, created_at")
+    .order("created_at", { ascending: false }).limit(Math.min(filter.limit ?? 500, 1000));
   if (filter.status && filter.status !== "ALL") q = q.eq("status", filter.status);
   if (filter.city) q = q.ilike("city", `%${filter.city.replace(/[%_]/g, "")}%`);
   if (filter.q) q = q.ilike("name", `%${filter.q.replace(/[%_]/g, "")}%`);
@@ -140,7 +198,7 @@ async function uniqueSlug(sb: Awaited<ReturnType<typeof createClient>>, base: st
 export async function importSelected(actor: ImportActor, ids: string[], opts: { allowDuplicates?: boolean; defaultCity?: string } = {}) {
   const sb = await createClient();
   const { data } = await sb.from("import_candidates").select("*").in("id", ids.slice(0, 200)).neq("status", "IMPORTED");
-  const out = { imported: 0, skippedDuplicate: 0, failed: [] as string[] };
+  const out = { imported: 0, skippedDuplicate: 0, products: 0, failed: [] as string[] };
   for (const c of (data ?? []) as Row[]) {
     if (c.duplicate_of && !opts.allowDuplicates) { out.skippedDuplicate++; continue; }
     const imgs = Array.isArray(c.image_urls) ? (c.image_urls as string[]) : [];
@@ -150,6 +208,8 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
     const { data: b, error } = await sb.from("businesses").insert({
       slug, name: String(c.name), category: String(c.category), sector_key: String(c.sector_key ?? "market"),
       district, city, address: String(c.address ?? "").trim() || `${district}, ${city}`,
+      ...(c.neighborhood ? { neighborhood: String(c.neighborhood) } : {}),
+      ...(c.quarter ? { quarter: String(c.quarter) } : {}),
       lat: c.lat, lng: c.lng, phone: c.phone ?? null, website: c.website ?? null,
       cover_image: imgs[0] ?? null,
       description: null, verified: false, featured: false, accepting_orders: false,
@@ -160,6 +220,34 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
       await sb.from("business_media").insert(
         imgs.slice(1, 5).map((url, i) => ({ business_id: b.id, kind: "IMAGE", url, caption: c.image_source ? `Kaynak: ${String(c.image_source)}` : null, sort_order: i })),
       );
+    }
+    // TGO menüsü: yalnızca fiyatı olan, aktif ürünler `products`a yazılır (tahmini fiyat üretilmez).
+    const menu = c.menu && typeof c.menu === "object" ? (c.menu as { categories?: unknown }) : null;
+    if (menu) {
+      const prodRows: Row[] = [];
+      for (const rawCat of Array.isArray(menu.categories) ? menu.categories : []) {
+        const cat = (rawCat ?? {}) as { name?: unknown; products?: unknown };
+        const catName = String(cat.name ?? "").trim().slice(0, 120) || null;
+        for (const rawItem of Array.isArray(cat.products) ? cat.products : []) {
+          const it = (rawItem ?? {}) as Partial<TgoMenuItem>;
+          const pname = String(it.name ?? "").trim().slice(0, 200);
+          if (!pname || it.active === false) continue;
+          if (typeof it.price !== "number" || !Number.isFinite(it.price) || it.price < 0) continue;
+          prodRows.push({
+            business_id: b.id, name: pname,
+            description: it.description ? String(it.description).slice(0, 1000) : null,
+            price_cents: Math.round(it.price * 100), discount_price_cents: null,
+            category: catName, image_url: it.imageUrl ? String(it.imageUrl).slice(0, 500) : null, active: true,
+          });
+          if (prodRows.length >= 500) break;
+        }
+        if (prodRows.length >= 500) break;
+      }
+      for (let i = 0; i < prodRows.length; i += 200) {
+        const { error: perr } = await sb.from("products").insert(prodRows.slice(i, i + 200));
+        if (perr) { out.failed.push(`${String(c.name)}: menü kaydedilemedi (${perr.message})`); break; }
+        out.products += Math.min(200, prodRows.length - i);
+      }
     }
     await sb.from("import_candidates").update({ status: "IMPORTED", business_id: b.id, updated_at: new Date().toISOString() }).eq("id", String(c.id));
     await logAudit(actor.email, actor.role, "BUSINESS_IMPORTED", "businesses", String(b.id), { source: c.source, sourceId: c.source_id });

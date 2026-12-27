@@ -5,9 +5,10 @@ import { Badge, Button, Card, Checkbox, EmptyState, Field, Icon, Input, Notice, 
 import { DashSectionHead } from "@/components/Dash";
 
 type Cand = {
-  id: string; name: string; category: string; address: string | null; district: string | null; city: string | null;
-  phone: string | null; website: string | null; image_urls: string[]; image_source: string | null;
+  id: string; source?: string; source_id?: string | null; name: string; category: string; address: string | null; district: string | null; city: string | null;
+  neighborhood?: string | null; phone: string | null; website: string | null; image_urls: string[]; image_source: string | null;
   source_url: string | null; duplicate_of: string | null; status: "NEW" | "SELECTED" | "IMPORTED" | "REJECTED";
+  raw?: { productCount?: number; menuCategories?: number } | null;
 };
 type Cat = { key: string; label: string };
 
@@ -34,6 +35,8 @@ export default function ImportAdmin() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [tgoUrl, setTgoUrl] = useState("");
+  const [gQuery, setGQuery] = useState("");
 
   const load = useCallback(async () => {
     const p = new URLSearchParams({ status });
@@ -63,13 +66,56 @@ export default function ImportAdmin() {
       <DashSectionHead
         eyebrow="Operasyon"
         title="İşletme içe aktarma"
-        desc="Restoran, market, kafe, pastane, fırın, kuruyemiş ve şarküteri işletmelerini ücretsiz açık veriden (OpenStreetMap) listeler; yalnızca seçtiklerinizi kaydeder."
+        desc="İşletmeleri ücretsiz kaynaklardan (OpenStreetMap veya TGO Yemek restoran sayfası) listeler; yalnızca seçtiklerinizi kaydeder. Kaynak her adayda görünür; sayfada olmayan alanlar boş bırakılır."
       />
       <Notice tone="info" title="Kaynak ve izin notu" className="mb-4">
-        Veri © OpenStreetMap katkıcıları (ODbL) kaynağındandır; Google Haritalar kazınmaz. Kaydedilen işletmeler
-        <b> doğrulanmamış ve sipariş almayan</b> olarak açılır. Görseller yalnızca bağlantıdır; yayına almadan önce
-        işletmeden izin alın, sahibi talep ederse silin.
+        OpenStreetMap verisi © OpenStreetMap katkıcıları (ODbL) kaynağındandır. TGO Yemek menü/fiyat/görsel bilgileri
+        ilgili restoran sayfasından alınır (kaynak bağlantısı adayda saklanır). <b>Google Haritalar sayfaları kazınmaz</b>:
+        Google kullanım koşulları otomatik veri toplamayı yasaklar, bu yüzden Google Haritalar için aşağıda açık uyarı ve
+        alternatif kaynaklar sunulur. Kaydedilen işletmeler <b>doğrulanmamış ve sipariş almayan</b> olarak açılır.
+        Görseller yalnızca bağlantıdır; yayına almadan önce işletmeden izin alın, sahibi talep ederse silin.
       </Notice>
+
+      <Card className="mb-4 p-4">
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <Field label="TGO Yemek restoran sayfası" hint="Örn. https://tgoyemek.com/restoranlar/128402 — sayfadan restoran bilgisi ve menü (kategori, ürün, fiyat, açıklama, görsel) alınır.">
+            <Input value={tgoUrl} onChange={(e) => setTgoUrl(e.target.value)} placeholder="https://tgoyemek.com/restoranlar/..." maxLength={300} />
+          </Field>
+          <div className="flex items-end">
+            <Button
+              icon={<Icon.search size={15} />}
+              loading={busy === "tgo"}
+              disabled={!tgoUrl.trim()}
+              onClick={() => run("tgo", async () => {
+                const r = await call({ action: "tgo_fetch", url: tgoUrl });
+                const c = (r.candidate ?? {}) as { name?: string; duplicate_of?: string | null };
+                const f = (r.fetched ?? {}) as { menuCategories?: number; products?: number; bytes?: number; durationMs?: number };
+                const miss = (r.missing as string[] | undefined) ?? [];
+                setInfo(
+                  `TGO: ${c.name ?? "Restoran"} — ${String(f.menuCategories ?? 0)} menü kategorisi, ${String(f.products ?? 0)} ürün` +
+                  ` (${Math.round((f.bytes ?? 0) / 1024)} KB, ${String(f.durationMs ?? 0)} ms)` +
+                  `${miss.length ? ` · sayfada olmayan: ${miss.join(", ")} (boş bırakıldı)` : ""}` +
+                  `${c.duplicate_of ? " · mevcut işletmeyle benzerlik olabilir" : ""}`,
+                );
+                setTgoUrl("");
+                setStatus("NEW");
+                await load();
+              })}
+            >TGO sayfasını getir</Button>
+          </div>
+        </div>
+        <div className="mt-3 rounded-[6px] border border-line bg-surface2 p-3 text-[0.8rem] text-muted">
+          <b className="text-ink">Google Haritalar:</b> Google Haritalar sayfalarından otomatik veri toplama desteklenmiyor
+          (Google kullanım koşulları ve ücretli API kısıtı). Alternatifler: yukarıdaki TGO Yemek URL&apos;si, aşağıdaki
+          OpenStreetMap taraması veya Google Haritalar&apos;da elle arama yapıp bilgileri elle girme.
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <Input value={gQuery} onChange={(e) => setGQuery(e.target.value)} placeholder="İşletme adı, ilçe, şehir" maxLength={120} className="max-w-xs" />
+            <Button variant="secondary" size="sm" icon={<Icon.external size={14} />} href={gQuery.trim() ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gQuery.trim())}` : ""}>
+              Google Haritalar&apos;da ara
+            </Button>
+          </div>
+        </div>
+      </Card>
 
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -120,7 +166,11 @@ export default function ImportAdmin() {
               const failed = (r.failed as string[]) ?? [];
               toast.push({
                 title: `${String(r.imported)} işletme kaydedildi`,
-                desc: [Number(r.skippedDuplicate) ? `${String(r.skippedDuplicate)} mükerrer atlandı` : "", failed.length ? `${failed.length} hata: ${failed[0]}` : ""].filter(Boolean).join(" · ") || undefined,
+                desc: [
+                  Number(r.products) ? `${String(r.products)} menü ürünü kaydedildi` : "",
+                  Number(r.skippedDuplicate) ? `${String(r.skippedDuplicate)} mükerrer atlandı` : "",
+                  failed.length ? `${failed.length} hata: ${failed[0]}` : "",
+                ].filter(Boolean).join(" · ") || undefined,
                 tone: failed.length ? "warning" : "positive",
               });
               await load();
@@ -142,10 +192,17 @@ export default function ImportAdmin() {
                 <Td><Checkbox checked={sel.has(r.id)} disabled={r.status === "IMPORTED"} label="" onChange={(v) => toggle(r.id, v)} /></Td>
                 <Td strong>
                   {r.source_url ? <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="underline">{r.name}</a> : r.name}
+                  {r.source === "tgo" ? <span className="ml-2"><Badge tone="info">TGO Yemek</Badge></span> : r.source === "osm" ? <span className="ml-2"><Badge tone="neutral">OpenStreetMap</Badge></span> : null}
                   {r.duplicate_of ? <span className="ml-2"><Badge tone="warning">Mükerrer olabilir</Badge></span> : null}
+                  {typeof r.raw?.productCount === "number" && r.raw.productCount > 0 ? (
+                    <div className="text-[0.74rem] text-muted">{r.raw.productCount} ürün · {Number(r.raw.menuCategories ?? 0)} menü kategorisi</div>
+                  ) : null}
                 </Td>
                 <Td>{r.category}</Td>
-                <Td>{[r.address, r.district, r.city].filter(Boolean).join(", ") || "—"}</Td>
+                <Td>
+                  {[r.address, r.district, r.city].filter(Boolean).join(", ") || "—"}
+                  {r.neighborhood ? <div className="text-[0.74rem] text-muted">Mahalle: {r.neighborhood}</div> : null}
+                </Td>
                 <Td>
                   {r.phone ?? "—"}
                   {r.website ? <div><a href={r.website} target="_blank" rel="noopener noreferrer nofollow" className="text-[0.74rem] underline">web sitesi</a></div> : null}
