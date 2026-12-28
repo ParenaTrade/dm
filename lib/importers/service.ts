@@ -73,15 +73,16 @@ export async function searchAndStore(input: { city: string; district?: string; c
 
   const rows = found.slice(0, 1000).map((c) => {
     const p = priorMap.get(c.sourceId);
-    const keepImgs = Array.isArray(p?.image_urls) && (p!.image_urls as string[]).length > 0;
+    const priorImgs = Array.isArray(p?.image_urls) ? (p!.image_urls as string[]) : [];
+    // Toplu upsert'ta tüm satırlar aynı kolonları içermeli; eksik kolon NULL gider (NOT NULL hatası).
+    // Mevcut durum korunur (IMPORTED/SELECTED/REJECTED yeniden NEW'a dönmez).
     return {
       source: "osm", source_id: c.sourceId, source_url: c.sourceUrl, name: c.name, category: c.category,
       sector_key: c.sectorKey, address: c.address, district: c.district, city: c.city, lat: c.lat, lng: c.lng,
       phone: c.phone, website: c.website, opening_hours: c.openingHours,
-      ...(keepImgs ? {} : { image_urls: c.imageUrls }),
+      image_urls: priorImgs.length ? priorImgs : c.imageUrls,
       raw: c.raw, duplicate_of: dupOf(c), updated_at: new Date().toISOString(),
-      // Mevcut durum korunur (IMPORTED/SELECTED/REJECTED yeniden NEW'a dönmez)
-      ...(p ? {} : { status: "NEW" }),
+      status: p ? String(p.status ?? "NEW") : "NEW",
     };
   });
   let written = 0;
@@ -121,7 +122,7 @@ export async function importTgoCandidate(input: string) {
     phone: c.phone, website: c.website, opening_hours: c.openingHours,
     image_urls: keepImgs ? (p!.image_urls as string[]) : c.imageUrls, image_source: c.sourceUrl,
     menu: c.menu, raw: c.raw, duplicate_of: dup, updated_at: new Date().toISOString(),
-    ...(p ? {} : { status: "NEW" }),
+    status: p ? String(p.status ?? "NEW") : "NEW",
   };
   const { data: saved, error } = await sb.from("import_candidates")
     .upsert(row, { onConflict: "source,source_id" })
