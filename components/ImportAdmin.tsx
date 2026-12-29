@@ -64,7 +64,7 @@ export default function ImportAdmin() {
 
   const ids = useMemo(() => Array.from(sel), [sel]);
   const toggle = (id: string, on: boolean) => setSel((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
-  const selectable = rows.filter((r) => r.status !== "IMPORTED");
+  const selectable = rows.filter((r) => (r.status !== "IMPORTED" || r.source === "tgo"));
 
   return (
     <div>
@@ -83,8 +83,11 @@ export default function ImportAdmin() {
 
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <Field label="TGO Yemek restoran sayfası" hint="Örn. https://tgoyemek.com/restoranlar/128402 — sayfadan restoran bilgisi ve menü (kategori, ürün, fiyat, açıklama, görsel) alınır.">
-            <Input value={tgoUrl} onChange={(e) => setTgoUrl(e.target.value)} placeholder="https://tgoyemek.com/restoranlar/..." maxLength={300} />
+          <Field label="TGO Yemek işletme ID" hint="sayfadan restoran bilgisi ve menü (kategori, ürün, fiyat, açıklama, görsel) alınır.">
+            <div className="flex items-center gap-1">
+              <span className="text-sm text-muted">https://tgoyemek.com/restoranlar/</span>
+              <Input value={tgoUrl} onChange={(e) => setTgoUrl((e.target.value.match(/restoranlar\/(\d+)/)?.[1] ?? e.target.value.replace(/\D/g, "")).slice(0, 12))} placeholder="İşletme ID (ör. 235113)" inputMode="numeric" />
+            </div>
           </Field>
           <div className="flex items-end">
             <Button
@@ -92,7 +95,7 @@ export default function ImportAdmin() {
               loading={busy === "tgo"}
               disabled={!tgoUrl.trim()}
               onClick={() => run("tgo", async () => {
-                const r = await call({ action: "tgo_fetch", url: tgoUrl });
+                const r = await call({ action: "tgo_fetch", url: `https://tgoyemek.com/restoranlar/${tgoUrl}` });
                 const c = (r.candidate ?? {}) as { name?: string; duplicate_of?: string | null };
                 const f = (r.fetched ?? {}) as { menuCategories?: number; products?: number; bytes?: number; durationMs?: number };
                 const miss = (r.missing as string[] | undefined) ?? [];
@@ -204,7 +207,7 @@ export default function ImportAdmin() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <Td><Checkbox checked={sel.has(r.id)} disabled={r.status === "IMPORTED"} label="" onChange={(v) => toggle(r.id, v)} /></Td>
+                <Td><Checkbox checked={sel.has(r.id)} disabled={r.status === "IMPORTED" && r.source !== "tgo"} label="" onChange={(v) => toggle(r.id, v)} /></Td>
                 <Td strong>
                   {r.source_url ? <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="underline">{r.name}</a> : r.name}
                   {r.source === "tgo" ? <span className="ml-2"><Badge tone="info">TGO Yemek</Badge></span> : r.source === "osm" ? <span className="ml-2"><Badge tone="neutral">OpenStreetMap</Badge></span> : null}

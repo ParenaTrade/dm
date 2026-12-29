@@ -198,15 +198,23 @@ async function uniqueSlug(sb: Awaited<ReturnType<typeof createClient>>, base: st
 
 export async function importSelected(actor: ImportActor, ids: string[], opts: { allowDuplicates?: boolean; defaultCity?: string } = {}) {
   const sb = await createClient();
-  const { data } = await sb.from("import_candidates").select("*").in("id", ids.slice(0, 200)).neq("status", "IMPORTED");
+  const { data } = await sb.from("import_candidates").select("*").in("id", ids.slice(0, 200));
   const out = { imported: 0, skippedDuplicate: 0, products: 0, failed: [] as string[] };
   for (const c of (data ?? []) as Row[]) {
-    if (c.duplicate_of && !opts.allowDuplicates) { out.skippedDuplicate++; continue; }
+    // Daha önce menüsüz aktarılmış işletmeye yalnızca menü eklenir.
+    let existing: string | null = null;
+    if (c.status === "IMPORTED") {
+      if (!c.business_id || !c.menu) continue;
+      const { count, error: cntErr } = await sb.from("products").select("id", { count: "exact", head: true }).eq("business_id", String(c.business_id));
+      if (cntErr || count) continue;
+      existing = String(c.business_id);
+    }
+    if (!existing && c.duplicate_of && !opts.allowDuplicates) { out.skippedDuplicate++; continue; }
     const imgs = Array.isArray(c.image_urls) ? (c.image_urls as string[]) : [];
     const city = String(c.city ?? opts.defaultCity ?? "").trim() || "İstanbul";
     const district = String(c.district ?? "").trim() || city;
     const slug = await uniqueSlug(sb, `${String(c.name)}-${district}`);
-    const { data: b, error } = await sb.from("businesses").insert({
+    const { data: b, error } = existing ? { data: { id: existing }, error: null } : await sb.from("businesses").insert({
       slug, name: String(c.name), category: String(c.category), sector_key: String(c.sector_key ?? "market"),
       district, city, address: String(c.address ?? "").trim() || `${district}, ${city}`,
       ...(c.neighborhood ? { neighborhood: String(c.neighborhood) } : {}),
@@ -217,7 +225,7 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
       mode_gel_al: false, mode_paket_servis: false, mode_rezerve: false, plan_code: "FREE", country: "TR",
     }).select("id").single();
     if (error || !b) { out.failed.push(`${String(c.name)}: ${error?.message ?? "kayıt edilemedi"}`); continue; }
-    if (imgs.length > 1) {
+    if (!existing && imgs.length > 1) {
       await sb.from("business_media").insert(
         imgs.slice(1, 5).map((url, i) => ({ business_id: b.id, kind: "IMAGE", url, caption: c.image_source ? `Kaynak: ${String(c.image_source)}` : null, sort_order: i })),
       );

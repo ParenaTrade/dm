@@ -10,6 +10,7 @@
  *  - Saf fonksiyonlar (URL + HTML ayrıştırma) ağ gerektirmeden test edilir.
  */
 import * as cheerio from "cheerio";
+import { parseTgoDom } from "./tgo-dom";
 import { robotsAllows } from "./html";
 
 export type TgoMenuItem = {
@@ -329,7 +330,8 @@ export function parseTgoHtml(html: string, pageUrl: string): TgoCandidate {
   if (Array.isArray(ldImage)) ldImage.forEach(addImg);
   else addImg(ldImage);
 
-  const menu = buildMenu(sections);
+  let menu = buildMenu(sections);
+  if (!menu.productCount) menu = parseTgoDom($);
 
   return {
     source: "tgo",
