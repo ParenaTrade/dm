@@ -64,7 +64,7 @@ export default function ImportAdmin() {
 
   const ids = useMemo(() => Array.from(sel), [sel]);
   const toggle = (id: string, on: boolean) => setSel((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
-  const selectable = rows.filter((r) => (r.status !== "IMPORTED" || r.source === "tgo"));
+  const selectable = rows;
 
   return (
     <div>
@@ -207,7 +207,7 @@ export default function ImportAdmin() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <Td><Checkbox checked={sel.has(r.id)} disabled={r.status === "IMPORTED" && r.source !== "tgo"} label="" onChange={(v) => toggle(r.id, v)} /></Td>
+                <Td><Checkbox checked={sel.has(r.id)} label="" onChange={(v) => toggle(r.id, v)} /></Td>
                 <Td strong>
                   {r.source_url ? <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="underline">{r.name}</a> : r.name}
                   {r.source === "tgo" ? <span className="ml-2"><Badge tone="info">TGO Yemek</Badge></span> : r.source === "osm" ? <span className="ml-2"><Badge tone="neutral">OpenStreetMap</Badge></span> : null}

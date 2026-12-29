@@ -540,6 +540,12 @@ export default function AdminDashboard({ data, lang, currency, section, affiliat
         <Td>{b.suspended ? <Badge tone="danger">Askıda</Badge> : b.verified ? <Badge tone="positive">Doğrulandı</Badge> : <Badge tone="warning">Bekliyor</Badge>}</Td>
         <Td right><span className="inline-flex gap-1.5">
           <Button size="sm" variant="ghost" icon={<Icon.upload size={13} />} onClick={() => setMediaBiz({ id: b.id, name: b.name })}>Medya</Button>
+          <Button size="sm" variant="ghost" onClick={() => ask("İşletmeyi kalıcı olarak sil", `${b.name}: ürünler, menü, kampanyalar, siparişler ve diğer bağlı kayıtlar silinir. Geri alınamaz.`, async () => {
+            const r = await fetch("/api/admin/business", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: b.id }) });
+            const j = (await r.json().catch(() => ({}))) as { error?: string };
+            if (!r.ok) window.alert(j.error ?? "Silinemedi.");
+            else window.location.reload();
+          })}>Sil</Button>
           <Button size="sm" variant="secondary" onClick={() => ask(b.verified ? "Doğrulamayı kaldır" : "İşletmeyi doğrula", `${b.name} — doğrulama durumu değişecek.`, () => act({ action: "business_verify", id: b.id, verified: !b.verified }, "Kayıt güncellendi"))}>{b.verified ? "Kaldır" : "Doğrula"}</Button>
           <Select value={b.planCode} onChange={(e) => void ask("Paket değiştir", `${b.name} → ${e.target.value}. Faturalandırma yeni pakete göre yapılır.`, () => act({ action: "business_plan", id: b.id, planCode: e.target.value }, "Paket güncellendi"))} className="h-8 py-0 text-[0.78rem]">
             {["FREE", "PRO", "BOOST", "AI28"].map((p) => <option key={p} value={p}>{p}</option>)}

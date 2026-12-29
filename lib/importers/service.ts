@@ -201,15 +201,8 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
   const { data } = await sb.from("import_candidates").select("*").in("id", ids.slice(0, 200));
   const out = { imported: 0, skippedDuplicate: 0, products: 0, failed: [] as string[] };
   for (const c of (data ?? []) as Row[]) {
-    // Daha önce menüsüz aktarılmış işletmeye yalnızca menü eklenir.
-    let existing: string | null = null;
-    if (c.status === "IMPORTED") {
-      if (!c.business_id || !c.menu) continue;
-      const { count, error: cntErr } = await sb.from("products").select("id", { count: "exact", head: true }).eq("business_id", String(c.business_id));
-      if (cntErr || count) continue;
-      existing = String(c.business_id);
-    }
-    if (!existing && c.duplicate_of && !opts.allowDuplicates) { out.skippedDuplicate++; continue; }
+    // Zaten kayıtlı işletme: yeni kayıt açılmaz, yalnız boş alanlar ve boş menü tamamlanır.
+    const existing = String(c.business_id ?? (opts.allowDuplicates ? "" : c.duplicate_of) ?? "") || null;
     const imgs = Array.isArray(c.image_urls) ? (c.image_urls as string[]) : [];
     const city = String(c.city ?? opts.defaultCity ?? "").trim() || "İstanbul";
     const district = String(c.district ?? "").trim() || city;
@@ -225,6 +218,19 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
       mode_gel_al: false, mode_paket_servis: false, mode_rezerve: false, plan_code: "FREE", country: "TR",
     }).select("id").single();
     if (error || !b) { out.failed.push(`${String(c.name)}: ${error?.message ?? "kayıt edilemedi"}`); continue; }
+    let hasMenu = false;
+    if (existing) {
+      const { data: cur } = await sb.from("businesses").select("cover_image,phone,website,lat,lng").eq("id", existing).maybeSingle();
+      const { count, error: cntErr } = await sb.from("products").select("id", { count: "exact", head: true }).eq("business_id", existing);
+      if (!cur || cntErr) { out.failed.push(`${String(c.name)}: mevcut işletme okunamadı`); continue; }
+      hasMenu = Boolean(count);
+      const incoming: Row = { cover_image: imgs[0], phone: c.phone, website: c.website, lat: c.lat, lng: c.lng };
+      const fill = Object.fromEntries(Object.entries(incoming).filter(([k, v]) => v != null && v !== "" && (cur as Row)[k] == null));
+      if (Object.keys(fill).length) {
+        const { error: uerr } = await sb.from("businesses").update(fill).eq("id", existing);
+        if (uerr) out.failed.push(`${String(c.name)}: güncellenemedi (${uerr.message})`);
+      }
+    }
     if (!existing && imgs.length > 1) {
       await sb.from("business_media").insert(
         imgs.slice(1, 5).map((url, i) => ({ business_id: b.id, kind: "IMAGE", url, caption: c.image_source ? `Kaynak: ${String(c.image_source)}` : null, sort_order: i })),
@@ -232,7 +238,7 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
     }
     // TGO menüsü: yalnızca fiyatı olan, aktif ürünler `products`a yazılır (tahmini fiyat üretilmez).
     const menu = c.menu && typeof c.menu === "object" ? (c.menu as { categories?: unknown }) : null;
-    if (menu) {
+    if (menu && !hasMenu) {
       // Aynı ürün (ad + fiyat) bir kez kaydedilir, geçtiği tüm kategorilere bağlanır.
       // Platforma özel başlıklar sona alınır ve nötr adla kaydedilir.
       const platform = /uber|trendyol|tgo|yemeksepeti|getir/i, popular = /en sevilen|popüler/i;
