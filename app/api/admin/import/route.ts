@@ -33,6 +33,7 @@ export async function POST(req: Request) {
       return Response.json({ ...(await markCandidates(ids(body.ids), status)) });
     }
     if (action === "import") {
+      if (body.consent !== true) return Response.json({ error: "İşletme sahibinden izin alındığını onaylayın." }, { status: 400 });
       const r = await importSelected({ email: user.email, role: user.role }, ids(body.ids), {
         allowDuplicates: body.allowDuplicates === true, defaultCity: String(body.defaultCity ?? ""),
       });

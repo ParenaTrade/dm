@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import IL_ILCE from "@/lib/data/il-ilce.json";
+
+const IL: Record<string, string[]> = IL_ILCE;
+const SEL = "w-full rounded-[4px] border border-line bg-surface px-3 py-2 text-sm";
 import { Badge, Button, Card, Checkbox, EmptyState, Field, Icon, Input, Notice, Select, Table, Td, Th, useToast } from "@/components/ds";
 import { DashSectionHead } from "@/components/Dash";
 
@@ -37,6 +41,7 @@ export default function ImportAdmin() {
   const [info, setInfo] = useState<string | null>(null);
   const [tgoUrl, setTgoUrl] = useState("");
   const [gQuery, setGQuery] = useState("");
+  const [consent, setConsent] = useState(false);
 
   const load = useCallback(async () => {
     const p = new URLSearchParams({ status });
@@ -119,8 +124,17 @@ export default function ImportAdmin() {
 
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Şehir" required><Input value={city} onChange={(e) => setCity(e.target.value)} maxLength={60} /></Field>
-          <Field label="İlçe (isteğe bağlı)" hint="Boş bırakırsanız şehrin tamamı taranır; büyük şehirlerde ilçe seçin."><Input value={district} onChange={(e) => setDistrict(e.target.value)} maxLength={60} /></Field>
+          <Field label="İl" required>
+            <select className={SEL} value={city} onChange={(e) => { setCity(e.target.value); setDistrict(""); }}>
+              {Object.keys(IL).map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </Field>
+          <Field label="İlçe (isteğe bağlı)" hint="Boş bırakırsanız ilin tamamı taranır.">
+            <select className={SEL} value={district} onChange={(e) => setDistrict(e.target.value)}>
+              <option value="">Tüm ilçeler</option>
+              {(IL[city] ?? []).map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </Field>
           <div className="flex items-end">
             <Button
               icon={<Icon.search size={15} />}
@@ -160,9 +174,10 @@ export default function ImportAdmin() {
             })}>Görsel bağlantısı bul</Button>
           <Button variant="ghost" size="sm" disabled={!ids.length}
             onClick={() => run("rej", async () => { await call({ action: "mark", ids, status: "REJECTED" }); await load(); })}>Reddet</Button>
-          <Button size="sm" disabled={!ids.length} loading={busy === "import"} icon={<Icon.check size={14} />}
+          <label className="text-sm"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> İşletme sahibinden izin alındı</label>
+          <Button size="sm" disabled={!ids.length || !consent} loading={busy === "import"} icon={<Icon.check size={14} />}
             onClick={() => run("import", async () => {
-              const r = await call({ action: "import", ids, defaultCity: city });
+              const r = await call({ action: "import", ids, consent, defaultCity: city });
               const failed = (r.failed as string[]) ?? [];
               toast.push({
                 title: `${String(r.imported)} işletme kaydedildi`,

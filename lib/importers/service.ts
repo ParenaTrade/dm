@@ -225,33 +225,52 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
     // TGO menüsü: yalnızca fiyatı olan, aktif ürünler `products`a yazılır (tahmini fiyat üretilmez).
     const menu = c.menu && typeof c.menu === "object" ? (c.menu as { categories?: unknown }) : null;
     if (menu) {
-      const prodRows: Row[] = [];
-      for (const rawCat of Array.isArray(menu.categories) ? menu.categories : []) {
-        const cat = (rawCat ?? {}) as { name?: unknown; products?: unknown };
-        const catName = String(cat.name ?? "").trim().slice(0, 120) || null;
-        for (const rawItem of Array.isArray(cat.products) ? cat.products : []) {
+      // Aynı ürün (ad + fiyat) bir kez kaydedilir, geçtiği tüm kategorilere bağlanır.
+      // Platforma özel başlıklar sona alınır ve nötr adla kaydedilir.
+      const platform = /uber|trendyol|tgo|yemeksepeti|getir/i, popular = /en sevilen|popüler/i;
+      const cats = (Array.isArray(menu.categories) ? (menu.categories as { name?: unknown; products?: unknown }[]) : [])
+        .map((c0) => {
+          const n = String(c0?.name ?? "").trim().slice(0, 120) || "Menü";
+          return { name: platform.test(n) ? "Fırsat Menüleri" : n, late: platform.test(n) || popular.test(n), products: Array.isArray(c0?.products) ? c0.products : [] };
+        })
+        .sort((x, y) => Number(x.late) - Number(y.late));
+      const prods = new Map<string, Row>();
+      const links = new Map<string, Set<string>>();
+      for (const cat of cats) {
+        for (const rawItem of cat.products) {
           const it = (rawItem ?? {}) as Partial<TgoMenuItem>;
           const pname = String(it.name ?? "").trim().slice(0, 200);
           if (!pname || it.active === false) continue;
           if (typeof it.price !== "number" || !Number.isFinite(it.price) || it.price < 0) continue;
-          prodRows.push({
-            business_id: b.id, name: pname,
-            description: it.description ? String(it.description).slice(0, 1000) : null,
-            price_cents: Math.round(it.price * 100), discount_price_cents: null,
-            category: catName, image_url: it.imageUrl ? String(it.imageUrl).slice(0, 500) : null, active: true,
-          });
-          if (prodRows.length >= 500) break;
+          const key = `${pname.toLocaleLowerCase("tr")}|${Math.round(it.price * 100)}`;
+          if (!prods.has(key)) {
+            if (prods.size >= 500) continue;
+            prods.set(key, {
+              id: crypto.randomUUID(), business_id: b.id, name: pname,
+              description: it.description ? String(it.description).slice(0, 1000) : null,
+              price_cents: Math.round(it.price * 100), discount_price_cents: null,
+              category: cat.name, image_url: it.imageUrl ? String(it.imageUrl).slice(0, 500) : null, active: true,
+            });
+          }
+          links.set(cat.name, (links.get(cat.name) ?? new Set<string>()).add(String(prods.get(key)!.id)));
         }
-        if (prodRows.length >= 500) break;
       }
+      const prodRows = [...prods.values()];
+      let saved = true;
       for (let i = 0; i < prodRows.length; i += 200) {
         const { error: perr } = await sb.from("products").insert(prodRows.slice(i, i + 200));
-        if (perr) { out.failed.push(`${String(c.name)}: menü kaydedilemedi (${perr.message})`); break; }
+        if (perr) { out.failed.push(`${String(c.name)}: menü kaydedilemedi (${perr.message})`); saved = false; break; }
         out.products += Math.min(200, prodRows.length - i);
+      }
+      let order = 0;
+      for (const [name, ids2] of saved ? links : []) {
+        const { data: mc, error: cerr } = await sb.from("menu_categories").insert({ business_id: b.id, name, sort_order: order++ }).select("id").single();
+        const { error: lerr } = mc ? await sb.from("menu_category_items").insert([...ids2].map((product_id, n) => ({ category_id: mc.id, product_id, sort_order: n }))) : { error: cerr };
+        if (lerr) { out.failed.push(`${String(c.name)}: kategori kaydedilemedi (${lerr.message})`); break; }
       }
     }
     await sb.from("import_candidates").update({ status: "IMPORTED", business_id: b.id, updated_at: new Date().toISOString() }).eq("id", String(c.id));
-    await logAudit(actor.email, actor.role, "BUSINESS_IMPORTED", "businesses", String(b.id), { source: c.source, sourceId: c.source_id });
+    await logAudit(actor.email, actor.role, "BUSINESS_IMPORTED", "businesses", String(b.id), { source: c.source, sourceId: c.source_id, sourceUrl: c.source_url, ownerConsentConfirmed: true });
     out.imported++;
   }
   return out;

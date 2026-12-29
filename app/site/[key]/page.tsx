@@ -28,6 +28,12 @@ export default async function Site({ params }: { params: Promise<{ key: string }
       </header>
       <main className="mx-auto max-w-5xl p-4">
         <h1 className="my-6 text-3xl font-bold">{site.headline || b.name}</h1>
+        <p className="mb-3 text-sm text-muted">{open ? "Şu an açık" : "Şu an kapalı"} · {b.category}</p>
+        {d.campaigns.length > 0 && (
+          <ul className="mb-6 flex flex-wrap gap-2">
+            {d.campaigns.map((c) => <li key={c.title} className="rounded-[4px] bg-accent px-3 py-2 text-sm font-semibold text-white">{c.title}</li>)}
+          </ul>
+        )}
         <MenuCart
                   business={{
                     id: b.id,
