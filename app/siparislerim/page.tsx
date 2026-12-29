@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,7 +16,7 @@ export default async function MyOrders({ searchParams }: { searchParams: Promise
   return (
     <main className="mx-auto max-w-2xl p-4">
       <style>{".snow-canvas{display:none}"}</style>
-      <p className="mb-3 text-sm"><a href="/" className="underline">Ana sayfaya dön</a></p>
+      <p className="mb-3 text-sm"><Link href="/" className="underline">Ana sayfaya dön</Link></p>
       <h1 className="mb-4 text-xl font-semibold">Siparişlerim</h1>
       {error && <p>Siparişler okunamadı.</p>}
       {!error && !data?.length && <p className="text-muted">Henüz siparişiniz yok.</p>}
