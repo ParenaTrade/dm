@@ -16,6 +16,10 @@ export default async function Site({ params }: { params: Promise<{ key: string }
   const b = d.biz;
   const [user, locale, hasOrderCapacity] = await Promise.all([currentUser(), getLocale(), orderCapacityAvailable(b.id)]);
   if (user) await (await createClient()).from("site_members").upsert({ business_id: b.id, user_id: user.id }, { ignoreDuplicates: true });
+  const { data: cats } = await (await createClient()).from("menu_categories").select("name,visible,menu_category_items(product_id)").eq("business_id", b.id).order("sort_order");
+  const byProduct = new Map<string, string[]>();
+  for (const c of cats ?? []) if (c.visible) for (const i of c.menu_category_items as { product_id: string }[]) byProduct.set(i.product_id, [...(byProduct.get(i.product_id) ?? []), c.name]);
+  const today = d.hours.find((h) => h.dayOfWeek === new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Istanbul" })).getDay());
   const cur = (b.currency ?? "TRY") as Currency;
   const tz = businessZone(b.country);
   const open = isOpenNow(d.hours, new Date(), tz);
@@ -24,11 +28,11 @@ export default async function Site({ params }: { params: Promise<{ key: string }
       <style>{".snow-canvas{display:none}"}</style>
       <header className="flex items-center justify-between gap-3 border-b border-line p-4">
         <strong className="font-display text-xl text-accent">{b.name}</strong>
-        <nav className="flex gap-4 text-sm">{user ? <span>{user.name}</span> : <><a href="/giris?next=/">Giriş</a><a href="/kayit">Üye ol</a></>}</nav>
+        <nav className="flex gap-4 text-sm">{user ? <><a href={`/siparislerim?b=${b.id}`}>Siparişlerim</a><span>{user.name}</span></> : <><a href="/giris?next=/">Giriş</a><a href="/kayit">Üye ol</a></>}</nav>
       </header>
       <main className="mx-auto max-w-5xl p-4">
         <h1 className="my-6 text-3xl font-bold">{site.headline || b.name}</h1>
-        <p className="mb-3 text-sm text-muted">{open ? "Şu an açık" : "Şu an kapalı"} · {b.category}</p>
+        <p className="mb-3 text-sm text-muted">{open ? "Şu an açık" : "Şu an kapalı"} · {b.category}{today && !today.closed ? ` · Bugün ${today.opensAt}–${today.closesAt}` : ""} · Ödeme: kapıda nakit veya kart</p>
         {d.campaigns.length > 0 && (
           <ul className="mb-6 flex flex-wrap gap-2">
             {d.campaigns.map((c) => <li key={c.title} className="rounded-[4px] bg-accent px-3 py-2 text-sm font-semibold text-white">{c.title}</li>)}
@@ -47,7 +51,7 @@ export default async function Site({ params }: { params: Promise<{ key: string }
                     timeZone: tz,
                     hours: d.hours.map((h) => ({ dayOfWeek: h.dayOfWeek, opensAt: h.opensAt, closesAt: h.closesAt, closed: h.closed })),
                   }}
-                  products={d.products.filter((p) => p.active).map((p) => ({
+                  products={d.products.filter((p) => p.active).map((p) => ({ categories: byProduct.get(p.id),
                     id: p.id, name: p.name, description: p.description, priceCents: p.priceCents,
                     discountPriceCents: p.discountPriceCents, deliveryPriceCents: p.deliveryPriceCents,
                     options: p.options, kdvRate: p.kdvRate, category: p.category, imageUrl: p.imageUrl,

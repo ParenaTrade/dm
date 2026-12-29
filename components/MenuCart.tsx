@@ -28,6 +28,8 @@ export type MenuProduct = {
   options: string[];
   kdvRate: number | null;
   category: string | null;
+  /** Menü kategorileri (bir ürün birden fazlasında olabilir). */
+  categories?: string[];
   imageUrl: string | null;
 };
 
@@ -355,8 +357,7 @@ export default function MenuCart({
     const list = q ? products.filter((p) => `${p.name} ${p.description ?? ""}`.toLocaleLowerCase("tr-TR").includes(q)) : products;
     const map = new Map<string, MenuProduct[]>();
     for (const p of list) {
-      const k = p.category?.trim() || "Öne çıkanlar";
-      map.set(k, [...(map.get(k) ?? []), p]);
+      for (const k of p.categories?.length ? p.categories : [p.category?.trim() || "Öne çıkanlar"]) map.set(k, [...(map.get(k) ?? []), p]);
     }
     return Array.from(map.entries());
   }, [products, query]);

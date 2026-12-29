@@ -74,9 +74,11 @@ export async function middleware(request: NextRequest) {
   }
 
   // İşletme alan adı: yalnız MAIN_HOSTS tanımlıysa ve istek o listede değilse.
-  const main = (process.env.MAIN_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean);
-  const host = (request.headers.get("host") ?? "").split(":")[0].replace(/^www\./, "");
-  if (main.length && !main.includes(host) && !/^\/(api|giris|kayit|auth|panel|yasal)(\/|$)/.test(pathname)) {
+  const norm = (h: string) => h.trim().toLowerCase().replace(/["']/g, "").replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/:]/)[0];
+  const listed = (process.env.MAIN_HOSTS ?? "").split(",").map(norm).filter(Boolean);
+  const main = listed.length ? [...listed, "dampingvar.com.tr"] : [];
+  const host = norm(request.headers.get("host") ?? "");
+  if (main.length && !main.includes(host) && !host.endsWith(".vercel.app") && !/^\/(api|giris|kayit|auth|panel|yasal|siparislerim)(\/|$)/.test(pathname)) {
     const target = request.nextUrl.clone();
     target.pathname = pathname === "/" ? `/site/${host}` : pathname === "/admin" ? "/panel/site" : "/";
     const res = pathname === "/" ? NextResponse.rewrite(target, { request }) : NextResponse.redirect(target);
