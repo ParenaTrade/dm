@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/authz";
 import { getAdminData, getAffiliateData, getSiteMedia, listVideos } from "@/lib/queries";
 import { getLocale } from "@/lib/locale";
 import { AdminDash } from "@/components/dashpages";
+import Profile from "@/app/panel/profil/page";
 import SiteSettings from "@/app/panel/site/page";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function AdminPage({
         referralCode: user.referralCode,
       }}
       data={data}
-      slots={{ site: <SiteSettings searchParams={Promise.resolve({ m: typeof sp.m === "string" ? sp.m : undefined })} /> }}
+      slots={{ site: <SiteSettings searchParams={Promise.resolve({ m: typeof sp.m === "string" ? sp.m : undefined })} />, profil: <Profile searchParams={Promise.resolve({ m: typeof sp.m === "string" ? sp.m : undefined })} /> }}
       affiliate={affiliate}
       media={media}
       videos={videos}

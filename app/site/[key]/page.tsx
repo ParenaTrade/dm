@@ -59,7 +59,7 @@ export default async function Site({ params }: { params: Promise<{ key: string }
                 />
       </main>
       <footer className="border-t border-line p-4 text-sm text-muted">
-        <p>{b.name} · {b.address} · {b.phone}</p>
+        <p>{[b.name, b.address, b.phone].filter(Boolean).join(" · ")}</p>
         {site.etbis_no && <p>ETBİS: {site.etbis_no}</p>}
       </footer>
     </div>

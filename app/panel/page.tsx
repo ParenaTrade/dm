@@ -4,6 +4,7 @@ import { getBusinessData, getSiteMedia, listBusinesses, listVideos } from "@/lib
 import { getLocale } from "@/lib/locale";
 import { BusinessDash } from "@/components/dashpages";
 import SiteSettings from "./site/page";
+import Profile from "./profil/page";
 import Requests from "./talepler/page";
 import { PublicShell, type SessionLite } from "@/components/Shell";
 import { Button } from "@/components/ds";
@@ -94,6 +95,7 @@ export default async function PanelPage({
       slots={{
         site: <SiteSettings searchParams={Promise.resolve({ m: typeof sp.m === "string" ? sp.m : undefined })} />,
         talepler: <Requests />,
+        profil: <Profile searchParams={Promise.resolve({ m: typeof sp.m === "string" ? sp.m : undefined })} />,
       }}
       locale={locale}
       videos={videos}

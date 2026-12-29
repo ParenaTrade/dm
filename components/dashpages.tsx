@@ -71,7 +71,7 @@ export function BusinessDash({ user, data, locale, initial, videos = [], range =
           profile: ["İşletme profili", ""], campaigns: ["Kampanyalar", ""], qr: ["QR kampanyaları", ""],
           traffic: ["Müşteri trafiği", ""], referrals: ["Yönlendirme etkinliği", ""], advertising: ["Reklam", ""],
           ai: ["AI Pazarlama", ""], growth: ["28 Günlük Büyüme Programı", ""],
-          studio: ["Video ve İçerik Stüdyosu", "Storyboard, altyazı ve hizmet talepleri"], analytics: ["Analitik", ""], site: ["Web Sitem", ""], talepler: ["Talepler ve Canlı Destek", ""],
+          studio: ["Video ve İçerik Stüdyosu", "Storyboard, altyazı ve hizmet talepleri"], analytics: ["Analitik", ""], site: ["Web Sitem", ""], profil: ["İşletme Bilgilerim", ""], talepler: ["Talepler ve Canlı Destek", ""],
           plans: ["Planlar ve hizmetler", ""], invoices: ["Faturalar", ""], settings: ["Ayarlar", ""],
         }}
       />
@@ -100,7 +100,7 @@ export function AdminDash({ user, data, locale, initial, affiliate, media = {}, 
         businessName="DampingVar Platform"
         render={(s) => slots[s] ?? <AdminDashboard data={data} lang={locale.lang} currency={locale.currency} section={s} affiliate={affiliate} media={media} videos={videos} />}
         titles={{
-          overview: ["Platform özeti", ""], site: ["Web Siteleri", ""], customers: ["Müşteriler", ""], businesses: ["İşletmeler ve markalar", ""],
+          overview: ["Platform özeti", ""], site: ["Web Siteleri", ""], profil: ["İşletme Bilgileri", ""], customers: ["Müşteriler", ""], businesses: ["İşletmeler ve markalar", ""],
           moderation: ["Kampanya moderasyonu", ""], siteMedia: ["Site görsel ve video", "Anasayfa, müşteri ve işletme paneli · store-media"], qr: ["QR etkinliği", ""], referrals: ["Yönlendirme izleme", ""],
           bonusRules: ["Damping Bonus kuralları", ""], ads: ["Reklam paketleri", ""], ai: ["AI pazarlama hizmetleri", ""],
           fees: ["Hizmet bedelleri", ""], invoices: ["Faturalar", ""], statement: ["Hesap ekstresi", ""], balances: ["Hesap bakiyeleri", ""], analytics: ["Analitik", ""],

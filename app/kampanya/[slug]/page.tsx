@@ -100,7 +100,7 @@ export default async function CampaignDetail({ params }: P) {
                   </span>
                   <span>
                     <span className="block font-display text-[1rem] font-bold group-hover:text-accent">{d.card.businessName}</span>
-                    <span className="block text-[0.82rem] text-muted">{d.card.district}, {d.card.city} · ★ {d.card.rating.toFixed(1)} ({d.card.reviewCount})</span>
+                    <span className="block text-[0.82rem] text-muted">{d.card.district}, {d.card.city} {d.card.reviewCount ? `· ★ ${d.card.rating.toFixed(1)} (${d.card.reviewCount})` : ""}</span>
                   </span>
                 </Link>
 

@@ -124,7 +124,7 @@ export default async function BusinessPage({ params }: P) {
                   {chain}
                 </span>
                 <span>
-                  ★ {b.rating.toFixed(1)} ({b.reviewCount} değerlendirme)
+                  {b.reviewCount ? `★ ${b.rating.toFixed(1)} (${b.reviewCount} değerlendirme)` : "Henüz değerlendirme yok"}
                 </span>
                 {today ? (
                   <span className="tabular">Bugün {today.closed ? "kapalı" : `${today.opensAt}–${today.closesAt}`}</span>

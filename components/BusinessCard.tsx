@@ -83,10 +83,14 @@ export default function BusinessCard({
             <span className="line-clamp-2">{chain}</span>
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="inline-flex items-center gap-1 text-[0.8rem] font-semibold text-ink">
-              <span className="text-accent">★</span> {b.rating.toFixed(1)}
-              <span className="font-normal text-muted">({b.reviewCount} değerlendirme)</span>
-            </span>
+            {b.reviewCount ? (
+              <span className="inline-flex items-center gap-1 text-[0.8rem] font-semibold text-ink">
+                <span className="text-accent">★</span> {b.rating.toFixed(1)}
+                <span className="font-normal text-muted">({b.reviewCount} değerlendirme)</span>
+              </span>
+            ) : (
+              <span className="text-[0.8rem] text-muted">Henüz değerlendirme yok</span>
+            )}
             {open === true ? (
               <Badge tone="positive">Açık</Badge>
             ) : open === false ? (
