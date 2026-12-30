@@ -114,25 +114,38 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
       );
 
     // Teslimat bölge sınırı: işletme konumundan düz çizgi mesafesi (km). Yarıçap tanımlı değilse sınır yok.
+    let zoneUnverified = false;
     if (deliveryType === "PAKET_SERVIS" && biz.delivery_radius_km != null && address) {
       const radius = Number(biz.delivery_radius_km);
       if (Number.isFinite(radius) && radius > 0) {
-        if (!validCoord(Number(biz.lat), Number(biz.lng)))
+        const bizLat = Number(biz.lat), bizLng = Number(biz.lng);
+        if (!validCoord(bizLat, bizLng))
           return NextResponse.json({ ok: false, error: `${biz.name} henüz konumunu tanımlamadığı için adrese teslim siparişi doğrulanamıyor.` }, { status: 409 });
         // Kayıtlı adresle aynıysa profildeki konum; farklı adresse adres koordinata çevrilir.
+        const normAddr = (s: string) => s.toLocaleLowerCase("tr-TR").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
         const { data: prof } = await client.from("profiles").select("address, lat, lng").eq("id", user.id).maybeSingle();
         let dest: { lat: number; lng: number } | null = null;
-        if (prof && String(prof.address ?? "").trim() === address && validCoord(Number(prof.lat), Number(prof.lng)))
+        if (prof && normAddr(String(prof.address ?? "")) === normAddr(address) && validCoord(Number(prof.lat), Number(prof.lng)))
           dest = { lat: Number(prof.lat), lng: Number(prof.lng) };
-        else dest = await geocodeAddress(address, { district: customerDistrict ?? (biz.district as string | null), city: biz.city as string | null, country: biz.country as string | null });
-        if (!dest)
-          return NextResponse.json({ ok: false, error: "Teslimat adresinin konumu bulunamadı. Mahalle, sokak, bina no ve ilçeyi eksiksiz yazıp tekrar dene." }, { status: 422 });
-        const km = haversineKm({ lat: Number(biz.lat), lng: Number(biz.lng) }, dest);
-        if (km > radius)
-          return NextResponse.json(
-            { ok: false, outOfZone: true, error: `Bu adres ${biz.name} teslimat bölgesinin dışında (yaklaşık ${km.toFixed(1)} km; sınır ${radius} km). Gel-al seçebilir ya da yakın bir adres girebilirsin.` },
-            { status: 409 },
-          );
+        else
+          dest = await geocodeAddress(address, {
+            district: customerDistrict ?? (biz.district as string | null),
+            city: biz.city as string | null,
+            country: biz.country as string | null,
+            near: { lat: bizLat, lng: bizLng },
+          });
+        // Koordinat bulunamazsa (adres çok genel ya da coğrafi kodlayıcı erişilemez) sipariş engellenmez;
+        // işletme adresi ve telefonu görür. Koordinat bulunduysa bölge sınırı kesin uygulanır.
+        if (dest) {
+          const km = haversineKm({ lat: bizLat, lng: bizLng }, dest);
+          if (km > radius)
+            return NextResponse.json(
+              { ok: false, outOfZone: true, error: `Bu adres ${biz.name} teslimat bölgesinin dışında (yaklaşık ${km.toFixed(1)} km; sınır ${radius} km). Gel-al seçebilir ya da yakın bir adres girebilirsin.` },
+              { status: 409 },
+            );
+        } else {
+          zoneUnverified = true;
+        }
       }
     }
 
@@ -330,7 +343,7 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
     await trackEvent("order_created", {
       businessId,
       userId: user.id,
-      meta: { source, totalCents, deliveryType, discountCents: totals.discountCents, kdvCents: totals.kdvCents },
+      meta: { source, totalCents, deliveryType, discountCents: totals.discountCents, kdvCents: totals.kdvCents, ...(zoneUnverified ? { zoneUnverified: true } : {}) },
     });
     await logAudit(user.email, user.role, source === "VOICE" ? "ORDER_CREATED_VOICE" : "ORDER_CREATED_WEB", "orders", String(row.id), {
       totalCents,
