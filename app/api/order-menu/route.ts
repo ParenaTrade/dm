@@ -31,6 +31,7 @@ export async function GET(req: Request) {
       modes: { gelAl: b.modeGelAl, rezerve: b.modeRezerve, paketServis: b.modePaketServis },
       acceptingOrders: b.acceptingOrders && hasCapacity,
       kdvRate: b.kdvRate,
+      kdvRateSource: b.kdvRateSource ?? null,
       deliveryRadiusKm: b.deliveryRadiusKm,
       openNow: isOpenNow(d.hours, new Date(), tz),
       timeZone: tz,
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
     products: d.products.filter((p) => p.active).map((p) => ({
       id: p.id, name: p.name, description: p.description, priceCents: p.priceCents,
       discountPriceCents: p.discountPriceCents, deliveryPriceCents: p.deliveryPriceCents,
-      options: p.options, kdvRate: p.kdvRate, category: p.category, imageUrl: p.imageUrl,
+      options: p.options, kdvRate: p.kdvRate, kdvIncluded: p.kdvIncluded === true, category: p.category, imageUrl: p.imageUrl,
     })),
     campaigns: d.campaigns.map((c) => ({
       title: c.title, discountPercent: c.discountPercent, discountAmountCents: c.discountAmountCents,

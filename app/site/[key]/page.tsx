@@ -54,7 +54,7 @@ export default async function Site({ params }: { params: Promise<{ key: string }
                   products={d.products.filter((p) => p.active).map((p) => ({ categories: byProduct.get(p.id),
                     id: p.id, name: p.name, description: p.description, priceCents: p.priceCents,
                     discountPriceCents: p.discountPriceCents, deliveryPriceCents: p.deliveryPriceCents,
-                    options: p.options, kdvRate: p.kdvRate, category: p.category, imageUrl: p.imageUrl,
+                    options: p.options, kdvRate: p.kdvRate, kdvIncluded: p.kdvIncluded === true, category: p.category, imageUrl: p.imageUrl,
                   }))}
                   campaigns={d.campaigns.map((c) => ({ title: c.title, discountPercent: c.discountPercent, discountAmountCents: c.discountAmountCents, minBasketCents: c.minBasketCents, startsAt: c.startsAt, endsAt: c.endsAt, serviceMode: c.serviceMode, serviceModes: c.serviceModes, paymentScope: c.paymentScope }))}
                   user={user ? { name: user.name, phone: user.phone, address: user.address } : null}
