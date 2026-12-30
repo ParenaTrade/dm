@@ -44,6 +44,8 @@ export type VoiceProduct = {
   options?: string[] | null;
   /** Ürün bazlı KDV oranı (%); null → işletme varsayılanı. */
   kdvRate?: number | null;
+  /** FAZ 13 — satış fiyatı KDV dahil mi? (false/undefined = hariç). */
+  kdvIncluded?: boolean | null;
 };
 export type VoiceCampaign = {
   title: string;
@@ -343,7 +345,7 @@ export const cartTotalCents = (s: VoiceState) => s.cart.reduce((sum, l) => sum +
 export function cartBreakdown(s: VoiceState, ctx: VoiceCtx): PriceBreakdown {
   const items = s.cart.map((l) => {
     const p = ctx.products.find((x) => x.name === l.name);
-    return { name: l.name, qty: l.qty, unitPriceCents: l.unitPriceCents, kdvRate: p?.kdvRate ?? null };
+    return { name: l.name, qty: l.qty, unitPriceCents: l.unitPriceCents, kdvRate: p?.kdvRate ?? null, kdvIncluded: p?.kdvIncluded === true };
   });
   const camps = ctx.campaigns.map((c) => ({
     title: c.title,
@@ -377,9 +379,9 @@ const cartSummary = (s: VoiceState) =>
 const totalSay = (s: VoiceState, ctx: VoiceCtx) => {
   const b = cartBreakdown(s, ctx);
   if (b.discountCents > 0) {
-    return `Toplam ${tl(b.totalCents)} (matrah ${tl(b.subtotalCents)}, ${b.campaignTitle ? `${b.campaignTitle} ile ` : ""}${tl(b.discountCents)} indirim düştü, KDV dahil)`;
+    return `Toplam ${tl(b.totalCents)} (matrah ${tl(b.matrahCents)}, ${b.campaignTitle ? `${b.campaignTitle} ile ` : ""}${tl(b.discountCents)} indirim düştü, KDV ${tl(b.taxCents)})`;
   }
-  return `Toplam ${tl(b.totalCents)} (KDV dahil)`;
+  return `Toplam ${tl(b.totalCents)} (matrah ${tl(b.matrahCents)}, KDV ${tl(b.taxCents)})`;
 };
 
 const paymentLabel = (p: VoicePayment | null, mode: VoiceMode | null) => {

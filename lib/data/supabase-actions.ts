@@ -22,6 +22,7 @@ import { growthAlternative, growthTaskTemplate, type ExistingRec, type GrowthExt
 import { validateCampaignPayload } from "@/lib/campaignRules";
 import { geminiDiagnostics } from "@/lib/aiGemini";
 import { SLOT_BY_KEY, STORE_BUCKET, storePathOfUrl, urlMatchesStorePath, validStorePath } from "@/lib/siteMedia";
+import { isValidKdvRate, normalizeSectorKey, roundRate } from "@/lib/kdv";
 
 type Row = Record<string, unknown>;
 
@@ -1128,19 +1129,36 @@ export async function businessAction(actor: BusinessActorLite, body: Row) {
   if (action === "settings_save") {
     const { data: cur } = await client
       .from("businesses")
-      .select("mode_gel_al, mode_paket_servis, mode_rezerve, accepting_orders, order_autoprint, kdv_rate")
+      .select("mode_gel_al, mode_paket_servis, mode_rezerve, accepting_orders, order_autoprint, kdv_rate, kdv_rate_source")
       .eq("id", actor.businessId)
       .maybeSingle();
     if (!cur) throw new ActionError(404, "İşletme bulunamadı.");
     const b2 = (v: unknown, dflt: boolean) => (typeof v === "boolean" ? v : dflt);
+    // FAZ 13 — işletme KDV oranı: 0..100 aralığı (mevzuat oranları sabit liste değildir).
+    // Oran değiştirilirse kaynak 'manual' olur, doğrulama zamanı yazılır; sonraki importlarda EZİLMEZ.
+    const curRate = cur.kdv_rate == null ? null : Number(cur.kdv_rate);
+    let nextRate: number | null = curRate;
+    let kdvChanged = false;
+    const rawRate = body.kdvRate;
+    if (rawRate !== undefined && rawRate !== null && String(rawRate).trim() !== "") {
+      const nRate = Number(String(rawRate).replace(",", "."));
+      if (!isValidKdvRate(nRate)) throw new ActionError(422, "KDV oranı 0 ile 100 arasında olmalı (en fazla 2 ondalık).");
+      nextRate = roundRate(nRate);
+      kdvChanged = curRate == null || Math.abs(curRate - nextRate) > 1e-9;
+    }
     const payload: Row = {
       mode_gel_al: b2(body.modeGelAl, cur.mode_gel_al === true),
       mode_paket_servis: b2(body.modePaketServis, cur.mode_paket_servis === true),
       mode_rezerve: b2(body.modeRezerve, cur.mode_rezerve === true),
       accepting_orders: b2(body.acceptingOrders, cur.accepting_orders !== false),
       order_autoprint: b2(body.orderAutoprint, cur.order_autoprint !== false),
-      kdv_rate: [0, 1, 10, 18, 20].includes(Number(body.kdvRate)) ? Number(body.kdvRate) : Number(cur.kdv_rate ?? 20),
+      kdv_rate: nextRate,
     };
+    if (kdvChanged) {
+      payload.kdv_rate_source = "manual";
+      payload.kdv_verified_at = new Date().toISOString();
+      payload.kdv_needs_review = false;
+    }
     if ("deliveryRadiusKm" in body) {
       const raw = body.deliveryRadiusKm;
       if (raw === null || raw === "" ) payload.delivery_radius_km = null;
@@ -1153,6 +1171,11 @@ export async function businessAction(actor: BusinessActorLite, body: Row) {
     const { data: updated, error } = await client.from("businesses").update(payload).eq("id", actor.businessId).select("*").maybeSingle();
     if (error) fail(error);
     await logAudit(actor.email, actor.staffRole, "BUSINESS_ORDER_SETTINGS", "businesses", actor.businessId, payload);
+    if (kdvChanged) {
+      await logAudit(actor.email, actor.staffRole, "KDV_RATE_CHANGED", "businesses", actor.businessId, {
+        from: curRate, to: nextRate, source: "manual", previousSource: cur.kdv_rate_source ?? null,
+      });
+    }
     return Response.json({ ok: true, settings: cam(updated as Row) });
   }
 
@@ -1189,12 +1212,12 @@ export async function businessAction(actor: BusinessActorLite, body: Row) {
     const options = Array.isArray(body.options)
       ? (body.options as unknown[]).map((o) => String(o ?? "").trim().slice(0, 40)).filter(Boolean).slice(0, 20)
       : [];
-    const kdvRate =
-      body.kdvRate === null || body.kdvRate === undefined || body.kdvRate === ""
-        ? null
-        : [0, 1, 10, 18, 20].includes(Number(body.kdvRate))
-          ? Number(body.kdvRate)
-          : null;
+    // FAZ 13 — ürün bazlı KDV (null → işletme varsayılanı devralınır) + KDV dahil/hariç.
+    const kdvEmpty = body.kdvRate === null || body.kdvRate === undefined || String(body.kdvRate).trim() === "";
+    const kdvNum = kdvEmpty ? null : Number(String(body.kdvRate).replace(",", "."));
+    if (!kdvEmpty && !isValidKdvRate(kdvNum)) throw new ActionError(422, "Ürün KDV oranı 0 ile 100 arasında olmalı (en fazla 2 ondalık).");
+    const kdvRate = kdvNum == null ? null : roundRate(kdvNum);
+    const kdvIncluded = body.kdvIncluded === true;
     if (name.length < 2) throw new ActionError(422, "Ürün adı en az 2 karakter olmalı.");
     // FAZ 4 (onaylı): fiyat BOŞ GEÇİLEMEZ — AI taslakları fiyatı bilerek doldurmaz,
     // onay sırasında kullanıcı girer. 0 da girilmelidir (ücretsiz ürün tanımlanamaz).
@@ -1209,6 +1232,7 @@ export async function businessAction(actor: BusinessActorLite, body: Row) {
       delivery_price_cents: deliveryPriceCents,
       options,
       kdv_rate: kdvRate,
+      kdv_included: kdvIncluded,
       active,
     };
     if (id) {
@@ -1217,7 +1241,7 @@ export async function businessAction(actor: BusinessActorLite, body: Row) {
       if (str(ex.business_id) !== actor.businessId) throw new ActionError(403, "Bu ürün size ait değil.");
       const { data: updated, error } = await client.from("products").update(payload).eq("id", id).select("*").maybeSingle();
       if (error) fail(error);
-      await logAudit(actor.email, actor.staffRole, "PRODUCT_UPDATED", "products", id, { name, deliveryPriceCents });
+      await logAudit(actor.email, actor.staffRole, "PRODUCT_UPDATED", "products", id, { name, deliveryPriceCents, kdvRate, kdvIncluded });
       return Response.json({ ok: true, product: cam(updated as Row) });
     }
     const { data: created, error } = await client
@@ -1226,7 +1250,7 @@ export async function businessAction(actor: BusinessActorLite, body: Row) {
       .select("*")
       .maybeSingle();
     if (error || !created) fail(error);
-    await logAudit(actor.email, actor.staffRole, "PRODUCT_CREATED", "products", String((created as Row).id), { name });
+    await logAudit(actor.email, actor.staffRole, "PRODUCT_CREATED", "products", String((created as Row).id), { name, kdvRate, kdvIncluded });
     return Response.json({ ok: true, product: cam(created as Row) });
   }
   if (action === "product_delete") {
@@ -1763,6 +1787,80 @@ export async function adminAction(user: SessionUserLite, body: Row) {
         masked: key.toLowerCase().includes("key") || key.toLowerCase().includes("secret"),
       });
       return Response.json({ ok: true, setting: row ? { key: row.key, value: row.value } : null });
+    }
+    /* FAZ 13 — Sektörel KDV politikası kaydet (ekle/güncelle). RLS: yalnız admin yazar.
+     * applyToSectorDefault=true ve kategori='' ise yeni oran, sektör varsayılanını kullanan
+     * (kdv_rate_source='sector_default') işletmelere uygulanır; manuel/admin oranlara DOKUNULMAZ. */
+    case "kdv_policy_save": {
+      const sectorKey = normalizeSectorKey(body.sectorKey ?? body.sector);
+      if (!sectorKey) throw new ActionError(422, "Sektör anahtarı gerekli (ör. restoran, kafe, pastane).");
+      const category = String(body.category ?? "").trim().toLocaleLowerCase("tr-TR").slice(0, 60);
+      const rawRate = String(body.rate ?? "").replace(",", ".").trim();
+      if (rawRate === "" || !isValidKdvRate(Number(rawRate)))
+        throw new ActionError(422, "KDV oranı 0 ile 100 arasında olmalı (en fazla 2 ondalık).");
+      const rate = roundRate(Number(rawRate));
+      const label = body.label ? String(body.label).trim().slice(0, 160) : "";
+      const legalBasis = body.legalBasis ? String(body.legalBasis).trim().slice(0, 400) : null;
+      const active = body.active !== false;
+      const nowIso = new Date().toISOString();
+      const rowPayload: Row = {
+        sector_key: sectorKey, category, rate, label, legal_basis: legalBasis, active, updated_by: user.id, updated_at: nowIso,
+      };
+      let savedId = id;
+      if (id) {
+        const { data: row, error } = await client.from("kdv_rate_policies").update(rowPayload).eq("id", id).select("id").maybeSingle();
+        if (error) fail(error);
+        if (!row) throw new ActionError(404, "KDV politikası bulunamadı.");
+      } else {
+        const { data: row, error } = await client
+          .from("kdv_rate_policies").upsert(rowPayload, { onConflict: "sector_key,category" }).select("id").maybeSingle();
+        if (error) fail(error);
+        if (!row) throw new ActionError(400, "KDV politikası kaydedilemedi.");
+        savedId = str(row.id);
+      }
+      let applied = 0;
+      if (body.applyToSectorDefault === true && category === "" && active) {
+        const { data: bizRows, error: berr } = await client
+          .from("businesses")
+          .update({ kdv_rate: rate, kdv_verified_at: nowIso, kdv_needs_review: false })
+          .eq("sector_key", sectorKey)
+          .eq("kdv_rate_source", "sector_default")
+          .select("id");
+        if (berr) fail(berr);
+        applied = (bizRows ?? []).length;
+      }
+      await logAudit(user.email, "ADMIN", "KDV_POLICY_UPDATED", "kdv_rate_policies", savedId, {
+        sectorKey, category, rate, active, appliedBusinesses: applied,
+      });
+      if (applied > 0) {
+        await logAudit(user.email, "ADMIN", "KDV_POLICY_APPLIED", "businesses", savedId, { sectorKey, rate, appliedBusinesses: applied });
+      }
+      return Response.json({ ok: true, id: savedId, applied });
+    }
+    /* FAZ 13 — Tek işletmeye yönetici KDV oranı atama (inceleme bekleyenler dahil).
+     * Kaynak 'admin' olur; sonraki içe aktarmalar bu oranı EZMEZ. */
+    case "business_kdv_set": {
+      const businessId = String(body.businessId ?? id);
+      if (!businessId) throw new ActionError(400, "İşletme gerekli.");
+      const rawRate = String(body.rate ?? "").replace(",", ".").trim();
+      if (rawRate === "" || !isValidKdvRate(Number(rawRate)))
+        throw new ActionError(422, "KDV oranı 0 ile 100 arasında olmalı (en fazla 2 ondalık).");
+      const rate = roundRate(Number(rawRate));
+      const { data: cur, error: cerr } = await client
+        .from("businesses").select("id, name, kdv_rate, kdv_rate_source").eq("id", businessId).maybeSingle();
+      if (cerr) fail(cerr);
+      if (!cur) throw new ActionError(404, "İşletme bulunamadı.");
+      const nowIso = new Date().toISOString();
+      const { error } = await client
+        .from("businesses")
+        .update({ kdv_rate: rate, kdv_rate_source: "admin", kdv_verified_at: nowIso, kdv_needs_review: false })
+        .eq("id", businessId);
+      if (error) fail(error);
+      await logAudit(user.email, "ADMIN", "KDV_RATE_ADMIN_SET", "businesses", businessId, {
+        name: cur.name, from: cur.kdv_rate == null ? null : Number(cur.kdv_rate), previousSource: cur.kdv_rate_source ?? null,
+        to: rate, source: "admin",
+      });
+      return Response.json({ ok: true });
     }
     default:
       throw new ActionError(400, "Bilinmeyen yönetici işlemi.");

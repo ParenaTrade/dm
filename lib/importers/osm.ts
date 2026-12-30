@@ -8,15 +8,17 @@
 
 export type ImportCategory = "restoran" | "kafe" | "market" | "pastane" | "firin" | "kuruyemis" | "sarkuteri";
 
+export type ImportSector = "restoran" | "kafe" | "pastane" | "market";
+
 export const IMPORT_CATEGORIES: Record<
   ImportCategory,
-  { label: string; sector: "restoran" | "market"; filters: string[] }
+  { label: string; sector: ImportSector; filters: string[] }
 > = {
   restoran: { label: "Restoran", sector: "restoran", filters: ['["amenity"~"^(restaurant|fast_food|food_court)$"]'] },
-  kafe: { label: "Kafe", sector: "restoran", filters: ['["amenity"="cafe"]'] },
+  kafe: { label: "Kafe", sector: "kafe", filters: ['["amenity"="cafe"]'] },
   market: { label: "Market", sector: "market", filters: ['["shop"~"^(supermarket|convenience|grocery|greengrocer)$"]'] },
-  pastane: { label: "Pastane", sector: "restoran", filters: ['["shop"~"^(pastry|confectionery)$"]'] },
-  firin: { label: "Fırın", sector: "market", filters: ['["shop"="bakery"]'] },
+  pastane: { label: "Pastane", sector: "pastane", filters: ['["shop"~"^(pastry|confectionery)$"]'] },
+  firin: { label: "Fırın", sector: "pastane", filters: ['["shop"="bakery"]'] },
   kuruyemis: { label: "Kuruyemiş", sector: "market", filters: ['["shop"~"^(nuts|dried_fruit|spices)$"]'] },
   sarkuteri: { label: "Şarküteri", sector: "market", filters: ['["shop"~"^(deli|cheese)$"]'] },
 };
@@ -32,7 +34,7 @@ export type OsmCandidate = {
   name: string;
   category: string;
   categoryKey: ImportCategory;
-  sectorKey: "restoran" | "market";
+  sectorKey: ImportSector;
   address: string | null;
   district: string | null;
   city: string | null;

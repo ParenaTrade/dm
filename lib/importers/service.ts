@@ -14,6 +14,14 @@ import { logAudit } from "@/lib/queries";
 import { buildOverpassQuery, fetchOverpass, parseOverpass, resolveArea, type ImportCategory, ALL_IMPORT_CATEGORIES } from "@/lib/importers/osm";
 import { imagesFromWebsite } from "@/lib/importers/images";
 import { fetchTgoRestaurant, TgoError, type TgoMenuItem } from "@/lib/importers/tgo";
+import {
+  KDV_POLICY_SEED,
+  planBusinessKdvOnImport,
+  planImportedProductKdv,
+  type ImportKdvPlan,
+  type KdvPolicy,
+  type KdvRateSource,
+} from "@/lib/kdv";
 
 type Row = Record<string, unknown>;
 export class ImportError extends Error {
@@ -196,10 +204,25 @@ async function uniqueSlug(sb: Awaited<ReturnType<typeof createClient>>, base: st
   return `${root}-${Date.now().toString(36)}`;
 }
 
+/** KDV oran politikaları (admin yönetir). Tablo yoksa mevzuat başlangıç değerleri kullanılır. */
+async function loadKdvPolicies(sb: Awaited<ReturnType<typeof createClient>>): Promise<KdvPolicy[]> {
+  const { data, error } = await sb.from("kdv_rate_policies").select("sector_key, category, rate, label, legal_basis, active");
+  if (error) return KDV_POLICY_SEED;
+  return ((data ?? []) as Row[]).map((p) => ({
+    sectorKey: String(p.sector_key ?? ""),
+    category: String(p.category ?? ""),
+    rate: Number(p.rate),
+    label: p.label == null ? undefined : String(p.label),
+    legalBasis: p.legal_basis == null ? null : String(p.legal_basis),
+    active: p.active !== false,
+  }));
+}
+
 export async function importSelected(actor: ImportActor, ids: string[], opts: { allowDuplicates?: boolean; defaultCity?: string } = {}) {
   const sb = await createClient();
   const { data } = await sb.from("import_candidates").select("*").in("id", ids.slice(0, 200));
-  const out = { imported: 0, skippedDuplicate: 0, products: 0, failed: [] as string[] };
+  const policies = await loadKdvPolicies(sb);
+  const out = { imported: 0, skippedDuplicate: 0, products: 0, needsReview: 0, failed: [] as string[] };
   for (const c of (data ?? []) as Row[]) {
     // Zaten kayıtlı işletme: yeni kayıt açılmaz, yalnız boş alanlar ve boş menü tamamlanır.
     const existing = String(c.business_id ?? (opts.allowDuplicates ? "" : c.duplicate_of) ?? "") || null;
@@ -207,8 +230,14 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
     const city = String(c.city ?? opts.defaultCity ?? "").trim() || "İstanbul";
     const district = String(c.district ?? "").trim() || city;
     const slug = await uniqueSlug(sb, `${String(c.name)}-${district}`);
+    const sectorKey = String(c.sector_key ?? "market");
+    const category = String(c.category ?? "");
+    // FAZ 13 — sektörel KDV: eşleşen sektör → sektör varsayılanı; eşleşmeyen → oran ATANMAZ (manuel inceleme).
+    let kdvPlan: ImportKdvPlan | null = null;
+    let bizKdvRate: number | null = null;
+    if (!existing) kdvPlan = planBusinessKdvOnImport({ existing: null, sectorKey, category, policies });
     const { data: b, error } = existing ? { data: { id: existing }, error: null } : await sb.from("businesses").insert({
-      slug, name: String(c.name), category: String(c.category), sector_key: String(c.sector_key ?? "market"),
+      slug, name: String(c.name), category: String(c.category), sector_key: sectorKey,
       district, city, address: String(c.address ?? "").trim() || `${district}, ${city}`,
       ...(c.neighborhood ? { neighborhood: String(c.neighborhood) } : {}),
       ...(c.quarter ? { quarter: String(c.quarter) } : {}),
@@ -216,18 +245,45 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
       cover_image: imgs[0] ?? null,
       description: null, verified: false, featured: false, accepting_orders: false,
       mode_gel_al: false, mode_paket_servis: false, mode_rezerve: false, plan_code: "FREE", country: "TR",
+      kdv_rate: kdvPlan!.kdvRate,
+      kdv_rate_source: kdvPlan!.kdvRateSource,
+      kdv_verified_at: kdvPlan!.kdvVerifiedAt,
+      kdv_needs_review: kdvPlan!.kdvNeedsReview,
     }).select("id").single();
     if (error || !b) { out.failed.push(`${String(c.name)}: ${error?.message ?? "kayıt edilemedi"}`); continue; }
+    if (kdvPlan && !existing) bizKdvRate = kdvPlan.kdvRate;
     let hasMenu = false;
     if (existing) {
-      const { data: cur } = await sb.from("businesses").select("cover_image,phone,website,lat,lng").eq("id", existing).maybeSingle();
+      // KDV kolonları (migration öncesi) yoksa eski seçimle devam edilir; oran korunur (manual sayılır).
+      let curRes = await sb.from("businesses")
+        .select("cover_image,phone,website,lat,lng,kdv_rate,kdv_rate_source,kdv_verified_at,kdv_needs_review")
+        .eq("id", existing).maybeSingle();
+      if (curRes.error) curRes = await sb.from("businesses").select("cover_image,phone,website,lat,lng").eq("id", existing).maybeSingle();
+      const cur = curRes.data as Row | null;
       const { count, error: cntErr } = await sb.from("products").select("id", { count: "exact", head: true }).eq("business_id", existing);
       if (!cur || cntErr) { out.failed.push(`${String(c.name)}: mevcut işletme okunamadı`); continue; }
       hasMenu = Boolean(count);
+      const srcRaw = String(cur.kdv_rate_source ?? "manual");
+      const curKdv = {
+        kdvRate: cur.kdv_rate == null ? null : Number(cur.kdv_rate),
+        kdvRateSource: (srcRaw === "sector_default" || srcRaw === "admin" || srcRaw === "manual" ? srcRaw : "manual") as KdvRateSource,
+        kdvVerifiedAt: cur.kdv_verified_at == null ? null : String(cur.kdv_verified_at),
+        kdvNeedsReview: cur.kdv_needs_review === true,
+      };
+      kdvPlan = planBusinessKdvOnImport({ existing: curKdv, sectorKey, category, policies });
+      bizKdvRate = kdvPlan.kdvRate ?? curKdv.kdvRate;
       const incoming: Row = { cover_image: imgs[0], phone: c.phone, website: c.website, lat: c.lat, lng: c.lng };
-      const fill = Object.fromEntries(Object.entries(incoming).filter(([k, v]) => v != null && v !== "" && (cur as Row)[k] == null));
-      if (Object.keys(fill).length) {
-        const { error: uerr } = await sb.from("businesses").update(fill).eq("id", existing);
+      const fill = Object.fromEntries(Object.entries(incoming).filter(([k, v]) => v != null && v !== "" && cur[k] == null));
+      // Manuel/yönetici oran EZİLMEZ; yalnız sektör varsayılanı güncellenir.
+      const upd: Row = { ...fill };
+      if (kdvPlan.changed) {
+        upd.kdv_rate = kdvPlan.kdvRate;
+        upd.kdv_rate_source = kdvPlan.kdvRateSource;
+        upd.kdv_verified_at = kdvPlan.kdvVerifiedAt;
+        upd.kdv_needs_review = kdvPlan.kdvNeedsReview;
+      }
+      if (Object.keys(upd).length) {
+        const { error: uerr } = await sb.from("businesses").update(upd).eq("id", existing);
         if (uerr) out.failed.push(`${String(c.name)}: güncellenemedi (${uerr.message})`);
       }
     }
@@ -270,6 +326,14 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
         }
       }
       const prodRows = [...prods.values()];
+      // FAZ 13 — içe aktarılan menü ürünleri işletmenin KDV oranını devralır (oran yoksa null → inceleme).
+      // Kaynak menüdeki fiyat müşteriye gösterilen menü fiyatıdır → KDV DAHİL kabul edilir; panelden
+      // ürün başına "KDV dahil" işareti kaldırılarak hariç yapılabilir.
+      const productKdv = bizKdvRate == null ? null : planImportedProductKdv({ businessKdvRate: bizKdvRate, productIncluded: true });
+      for (const row of prodRows) {
+        row.kdv_rate = productKdv ? productKdv.kdvRate : null;
+        row.kdv_included = true;
+      }
       let saved = true;
       for (let i = 0; i < prodRows.length; i += 200) {
         const { error: perr } = await sb.from("products").insert(prodRows.slice(i, i + 200));
@@ -284,7 +348,19 @@ export async function importSelected(actor: ImportActor, ids: string[], opts: { 
       }
     }
     await sb.from("import_candidates").update({ status: "IMPORTED", business_id: b.id, updated_at: new Date().toISOString() }).eq("id", String(c.id));
-    await logAudit(actor.email, actor.role, "BUSINESS_IMPORTED", "businesses", String(b.id), { source: c.source, sourceId: c.source_id, sourceUrl: c.source_url, ownerConsentConfirmed: true });
+    if (kdvPlan?.kdvNeedsReview) out.needsReview++;
+    await logAudit(actor.email, actor.role, "BUSINESS_IMPORTED", "businesses", String(b.id), {
+      source: c.source, sourceId: c.source_id, sourceUrl: c.source_url, ownerConsentConfirmed: true,
+      kdvRate: bizKdvRate, kdvRateSource: kdvPlan?.kdvRateSource ?? null,
+      kdvNeedsReview: kdvPlan?.kdvNeedsReview === true, kdvReason: kdvPlan?.reason ?? null,
+    });
+    if (kdvPlan?.kdvNeedsReview) {
+      await logAudit(actor.email, actor.role, "KDV_MANUAL_REVIEW_REQUIRED", "businesses", String(b.id), { sectorKey, category, reason: kdvPlan.reason });
+    } else if (kdvPlan?.changed && existing) {
+      await logAudit(actor.email, actor.role, "KDV_RATE_UPDATED", "businesses", String(b.id), {
+        kdvRate: kdvPlan.kdvRate, kdvRateSource: kdvPlan.kdvRateSource, reason: kdvPlan.reason,
+      });
+    }
     out.imported++;
   }
   return out;

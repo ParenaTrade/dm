@@ -94,7 +94,13 @@ function mapBusiness(b: Row): BusinessRow {
     modeRezerve: b.mode_rezerve === true,
     acceptingOrders: b.accepting_orders !== false,
     orderAutoprint: b.order_autoprint !== false,
-    kdvRate: n(b.kdv_rate ?? 20),
+    // FAZ 13 — sektörel KDV: oran (inceleme bekliyorsa null), kaynak (sector_default/admin/manual) + doğrulama.
+    kdvRate: b.kdv_rate == null ? null : n(b.kdv_rate),
+    kdvRateSource: (b.kdv_rate_source === "sector_default" || b.kdv_rate_source === "admin" || b.kdv_rate_source === "manual"
+      ? b.kdv_rate_source
+      : null) as "sector_default" | "admin" | "manual" | null,
+    kdvVerifiedAt: iso(b.kdv_verified_at),
+    kdvNeedsReview: b.kdv_needs_review === true,
   } as BusinessRow;
 }
 
@@ -357,9 +363,10 @@ export async function getBusinessBySlug(slug: string) {
       discountPriceCents: p.discount_price_cents == null ? null : n(p.discount_price_cents),
       // FAZ 12B — adrese teslim (paket servis) fiyatı; boşsa işletme içi fiyat geçerli.
       deliveryPriceCents: p.delivery_price_cents == null ? null : n(p.delivery_price_cents),
-      // FAZ 12C — ürün notları/ekstraları + ürün bazlı KDV (null → işletme varsayılanı).
+      // FAZ 12C/13 — ürün notları/ekstraları + ürün bazlı KDV (null → işletme varsayılanı) + dahil/hariç.
       options: Array.isArray(p.options) ? (p.options as unknown[]).map((o) => String(o)).slice(0, 20) : [],
       kdvRate: p.kdv_rate == null ? null : n(p.kdv_rate),
+      kdvIncluded: p.kdv_included === true,
       category: nul(p.category),
       imageUrl: nul(p.image_url),
       active: Boolean(p.active),
@@ -735,9 +742,10 @@ export async function getBusinessData(businessId: string, days = 14) {
       discountPriceCents: p.discount_price_cents == null ? null : n(p.discount_price_cents),
       // FAZ 12B — adrese teslim fiyatı (boşsa işletme içi fiyat geçerlidir).
       deliveryPriceCents: p.delivery_price_cents == null ? null : n(p.delivery_price_cents),
-      // FAZ 12C — ürün notları/ekstraları + ürün bazlı KDV (null → işletme varsayılanı).
+      // FAZ 12C/13 — ürün notları/ekstraları + ürün bazlı KDV (null → işletme varsayılanı) + dahil/hariç.
       options: Array.isArray(p.options) ? (p.options as unknown[]).map((o) => String(o)).slice(0, 20) : [],
       kdvRate: p.kdv_rate == null ? null : n(p.kdv_rate),
+      kdvIncluded: p.kdv_included === true,
       category: nul(p.category),
       imageUrl: nul(p.image_url),
       active: Boolean(p.active),
@@ -757,6 +765,12 @@ export async function getBusinessData(businessId: string, days = 14) {
       subtotalCents: n(o.subtotal_cents),
       discountCents: n(o.discount_cents),
       kdvCents: n(o.kdv_cents),
+      // FAZ 13 — sunucuda hesaplanan KDV alanları + anlık görüntü (eski siparişlerde null; yeniden hesaplanmaz).
+      kdvRate: o.kdv_rate == null ? null : n(o.kdv_rate),
+      subtotalAmount: o.subtotal_amount == null ? null : n(o.subtotal_amount),
+      taxAmount: o.tax_amount == null ? null : n(o.tax_amount),
+      totalAmount: o.total_amount == null ? null : n(o.total_amount),
+      taxCalculationSnapshot: (o.tax_calculation_snapshot as Record<string, unknown> | null) ?? null,
       campaignTitle: nul(o.campaign_title),
       paymentMethod: str(o.payment_method),
       deliveryType: str(o.delivery_type) || "PAKET_SERVIS",
@@ -1015,7 +1029,7 @@ export async function getBusinessData(businessId: string, days = 14) {
 
 export async function getAdminData() {
   const client = await sb();
-  const [biz, profiles, camps, usages, refs, bonuses, policies, pkgs, feeRules, invs, ads, fraud, audit, aiSet, contents, events, reqs, staff, planReqs, llmRows, ords] =
+  const [biz, profiles, camps, usages, refs, bonuses, policies, pkgs, feeRules, invs, ads, fraud, audit, aiSet, contents, events, reqs, staff, planReqs, llmRows, ords, kdvPols] =
     await Promise.all([
       client.from("businesses").select("*").order("created_at", { ascending: false }),
       client.from("profiles").select("*").order("created_at", { ascending: false }),
@@ -1039,6 +1053,8 @@ export async function getAdminData() {
       client.from("llm_providers").select("provider, enabled, key_last4, api_key_enc, model, updated_at"),
       // FAZ 12A — platform geneli sipariş izleme (sesli/web).
       client.from("orders").select("*").order("created_at", { ascending: false }).limit(200),
+      // FAZ 13 — sektörel KDV oran politikaları (admin yönetir; tablo yoksa boş liste).
+      client.from("kdv_rate_policies").select("*").order("sector_key", { ascending: true }).order("category", { ascending: true }),
     ]);
 
   const bizRows = (biz.data ?? []) as Row[];
@@ -1069,6 +1085,12 @@ export async function getAdminData() {
       subtotalCents: n(o.subtotal_cents),
       discountCents: n(o.discount_cents),
       kdvCents: n(o.kdv_cents),
+      // FAZ 13 — KDV alanları + anlık görüntü.
+      kdvRate: o.kdv_rate == null ? null : n(o.kdv_rate),
+      subtotalAmount: o.subtotal_amount == null ? null : n(o.subtotal_amount),
+      taxAmount: o.tax_amount == null ? null : n(o.tax_amount),
+      totalAmount: o.total_amount == null ? null : n(o.total_amount),
+      taxCalculationSnapshot: (o.tax_calculation_snapshot as Record<string, unknown> | null) ?? null,
       campaignTitle: nul(o.campaign_title),
       paymentMethod: str(o.payment_method),
       deliveryType: str(o.delivery_type) || "PAKET_SERVIS",
@@ -1077,6 +1099,17 @@ export async function getAdminData() {
       source: str(o.source),
       status: str(o.status),
       createdAt: iso(o.created_at) ?? "",
+    })),
+    // FAZ 13 — sektör/kategori KDV politikaları (Restoran/Kafe/Pastane varsayılanları, alkollü vb. + admin güncellemeleri).
+    kdvPolicies: ((kdvPols.data ?? []) as Row[]).map((p) => ({
+      id: str(p.id),
+      sectorKey: str(p.sector_key),
+      category: str(p.category ?? ""),
+      rate: n(p.rate),
+      label: nul(p.label),
+      legalBasis: nul(p.legal_basis),
+      active: p.active !== false,
+      updatedAt: iso(p.updated_at),
     })),
     counts: {
       businesses: bizRows.length,
@@ -1122,6 +1155,12 @@ export async function getAdminData() {
       rating: n(b.rating),
       reviewCount: n(b.review_count),
       campaigns: campRows.filter((c) => str(c.business_id) === str(b.id)).length,
+      // FAZ 13 — sektörel KDV durumu (yönetici paneli: kaynak + inceleme bayrağı).
+      sectorKey: str(b.sector_key ?? ""),
+      kdvRate: b.kdv_rate == null ? null : n(b.kdv_rate),
+      kdvRateSource: nul(b.kdv_rate_source),
+      kdvVerifiedAt: iso(b.kdv_verified_at),
+      kdvNeedsReview: b.kdv_needs_review === true,
     })),
     customers: userRows.map((u) => ({
       id: str(u.id),

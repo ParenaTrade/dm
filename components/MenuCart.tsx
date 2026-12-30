@@ -15,6 +15,7 @@ import { usePathname } from "next/navigation";
 import { Button, Input, Notice, useToast } from "@/components/ds";
 import { Icon } from "@/components/icons";
 import { bestCampaign, breakdownLines, computeTotals, type PriceBreakdown } from "@/lib/order-price";
+import { businessRateOrFallback } from "@/lib/kdv";
 import { enabledModes, modePrice, type VoiceCampaign, type VoiceMode, type VoicePayment } from "@/lib/voice";
 import { isOpenNow, money, withinHoursAt, zonedHmToIso, type Currency, type HourRow, type Lang } from "@/lib/money";
 
@@ -27,6 +28,8 @@ export type MenuProduct = {
   deliveryPriceCents: number | null;
   options: string[];
   kdvRate: number | null;
+  /** true = satış fiyatı KDV dahil; false/undefined = KDV hariç. */
+  kdvIncluded?: boolean | null;
   category: string | null;
   /** Menü kategorileri (bir ürün birden fazlasında olabilir). */
   categories?: string[];
@@ -109,7 +112,7 @@ export default function MenuCart({
     district: string;
     modes?: { gelAl?: boolean; rezerve?: boolean; paketServis?: boolean };
     acceptingOrders?: boolean;
-    kdvRate?: number;
+    kdvRate?: number | null;
     openNow?: boolean;
     timeZone?: string;
     hours?: HourRow[];
@@ -207,13 +210,20 @@ export default function MenuCart({
 
   const breakdown = useMemo<PriceBreakdown | null>(() => {
     if (!cartLines.length) return null;
-    const items = cartLines.map(({ line, p }) => ({ name: p.name, qty: line.qty, unitPriceCents: unit(p), kdvRate: p.kdvRate }));
+    const items = cartLines.map(({ line, p }) => {
+      const opts = p.options.filter((o) => line.picks[o] !== undefined).map((o) => ({ name: o, wanted: line.picks[o] === true }));
+      return {
+        name: p.name, qty: line.qty, unitPriceCents: unit(p), kdvRate: p.kdvRate,
+        kdvIncluded: p.kdvIncluded === true, productId: p.id,
+        ...(opts.length ? { options: opts } : {}),
+      };
+    });
     const camps = campaigns.map((c) => ({
       title: c.title, discountPercent: c.discountPercent, discountAmountCents: c.discountAmountCents, minBasketCents: c.minBasketCents,
       serviceMode: c.serviceMode, serviceModes: c.serviceModes, paymentScope: c.paymentScope, startsAt: c.startsAt, endsAt: c.endsAt,
     }));
     const best = bestCampaign(items, camps, mode, new Date(), payment);
-    return computeTotals({ items, businessKdvRate: business.kdvRate ?? 20, campaign: best, mode, payment });
+    return computeTotals({ items, businessKdvRate: businessRateOrFallback(business.kdvRate).rate, campaign: best, mode, payment });
   }, [cartLines, campaigns, mode, payment, unit, business.kdvRate]);
 
   /* ----------------------------- sepet işlemleri ----------------------------- */
@@ -400,25 +410,41 @@ export default function MenuCart({
             <>
               <AssistantBubble>Sepetin hazır. Adetleri buradan değiştirebilir, menüden ürün ekleyebilirsin.</AssistantBubble>
               <ul className="divide-y divide-line-soft">
-                {cartLines.map(({ line, p }) => (
-                  <li key={line.key} className="flex items-start justify-between gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[0.9rem] font-semibold leading-snug">{p.name}</p>
-                      {Object.keys(line.picks).length ? (
-                        <p className="mt-1 flex flex-wrap gap-1">
-                          {Object.entries(line.picks).map(([n, w]) => (
-                            <span key={n} className={`rounded-full border px-1.5 py-0.5 text-[0.66rem] ${w ? "border-positive/40 text-positive" : "border-line text-muted line-through"}`}>{n}{w ? "" : " ✕"}</span>
-                          ))}
+                {cartLines.map(({ line, p }, idx) => {
+                  // Satır KDV dökümü (breakdown.lines ile aynı sırada): oran, dahil/hariç ve matrah·KDV·satış tutarı.
+                  const t = breakdown?.lines[idx];
+                  const rate = t?.kdvRate ?? p.kdvRate ?? businessRateOrFallback(business.kdvRate).rate;
+                  const included = t?.kdvIncluded ?? p.kdvIncluded === true;
+                  const rateText = `%${Number(rate).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+                  return (
+                    <li key={line.key} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[0.9rem] font-semibold leading-snug">{p.name}</p>
+                        {Object.keys(line.picks).length ? (
+                          <p className="mt-1 flex flex-wrap gap-1">
+                            {Object.entries(line.picks).map(([n, w]) => (
+                              <span key={n} className={`rounded-full border px-1.5 py-0.5 text-[0.66rem] ${w ? "border-positive/40 text-positive" : "border-line text-muted line-through"}`}>{n}{w ? "" : " ✕"}</span>
+                            ))}
+                          </p>
+                        ) : null}
+                        <p className="tabular mt-1.5 text-[0.76rem] text-muted">
+                          KDV: {rateText} <span className="text-[0.7rem]">({included ? "fiyata dahil" : "fiyata hariç"})</span>
+                        </p>
+                        <p className="tabular text-[0.76rem] text-muted">Birim Fiyat: {price(unit(p))}</p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1.5">
+                        <Stepper qty={line.qty} onChange={(n) => setQty(line.key, n)} label={p.name} />
+                        <p className="tabular text-[0.74rem] text-muted">{line.qty} adet × {price(unit(p))}</p>
+                        <p className="tabular text-[0.86rem] font-semibold">Tutar: {price(unit(p) * line.qty)}</p>
+                      </div>
+                      {t ? (
+                        <p className="tabular basis-full text-[0.7rem] font-medium text-positive">
+                          Matrah: {price(t.matrahCents)} + KDV: {price(t.taxCents)} : Satış Tutarı: {price(t.totalCents)}
                         </p>
                       ) : null}
-                      <p className="tabular mt-1 text-[0.76rem] text-muted">{price(unit(p))}</p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1.5">
-                      <Stepper qty={line.qty} onChange={(n) => setQty(line.key, n)} label={p.name} />
-                      <p className="tabular text-[0.86rem] font-semibold">{price(unit(p) * line.qty)}</p>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           ) : (
@@ -561,10 +587,12 @@ export default function MenuCart({
               <div className="rounded-[10px] border-2 border-line p-3">
                 <ul className="space-y-1 text-[0.84rem]">
                   {breakdownLines(done.breakdown).map((r, i) => (
-                    <li key={i} className={`flex justify-between ${r.tone === "discount" ? "text-positive" : ""}`}><span>{r.label}</span><span className="tabular">{r.value}</span></li>
+                    <li key={i} className={`flex justify-between ${r.tone === "discount" ? "text-positive" : r.tone === "mid" ? "mt-1 border-t border-line-soft pt-1 text-[1rem] font-bold text-ink" : ""}`}>
+                      <span>{r.tone === "mid" ? "Genel Toplam" : r.label}</span>
+                      <span className="tabular">{r.tone === "mid" ? price(done.breakdown!.totalCents) : r.value}</span>
+                    </li>
                   ))}
                 </ul>
-                <p className="tabular mt-2 flex justify-between border-t border-line-soft pt-2 text-[1rem] font-bold"><span>Ödenecek</span><span>{price(done.breakdown.totalCents)}</span></p>
               </div>
             ) : null}
           </div>
@@ -577,11 +605,13 @@ export default function MenuCart({
           <div className="mb-3">
             <ul className="space-y-0.5 text-[0.78rem] text-muted">
               {breakdownLines(breakdown).map((r, i) => (
-                <li key={i} className={`flex justify-between ${r.tone === "discount" ? "text-positive" : ""}`}><span>{r.label}</span><span className="tabular">{r.value}</span></li>
+                <li key={i} className={`flex justify-between ${r.tone === "discount" ? "text-positive" : r.tone === "mid" ? "mt-1 border-t border-line-soft pt-1.5 text-[1.05rem] font-bold text-ink" : ""}`}>
+                  <span>{r.tone === "mid" ? "Genel Toplam" : r.label}</span>
+                  <span className="tabular">{r.tone === "mid" ? price(breakdown.totalCents) : r.value}</span>
+                </li>
               ))}
             </ul>
-            <p className="tabular mt-1.5 flex justify-between text-[1.05rem] font-bold"><span>Ödenecek</span><span>{price(breakdown.totalCents)}</span></p>
-            <p className="text-[0.68rem] text-muted">Tutar sipariş anında sunucuda yeniden doğrulanır.</p>
+            <p className="text-[0.68rem] text-muted">Matrah, KDV ve genel toplam anlık hesaplanır; tutar sipariş anında sunucuda yeniden doğrulanır.</p>
           </div>
         ) : null}
         {step === "done" ? (
@@ -743,11 +773,18 @@ export default function MenuCart({
               {(() => {
                 const base = modal.p.discountPriceCents ?? modal.p.priceCents;
                 const diff = modal.p.deliveryPriceCents != null && modal.p.deliveryPriceCents !== base;
+                const pRate = Number(modal.p.kdvRate ?? businessRateOrFallback(business.kdvRate).rate);
+                const pIncluded = modal.p.kdvIncluded === true;
                 return (
-                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
-                    <p className="tabular"><span className="block text-[0.7rem] uppercase tracking-[0.1em] text-muted">{diff ? "İşletme içi" : "Fiyat"}</span><span className="text-[1.1rem] font-bold text-accent">{price(base)}</span></p>
-                    {diff ? <p className="tabular"><span className="block text-[0.7rem] uppercase tracking-[0.1em] text-muted">Adrese teslim</span><span className="text-[1.1rem] font-bold">{price(modal.p.deliveryPriceCents as number)}</span></p> : null}
-                  </div>
+                  <>
+                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+                      <p className="tabular"><span className="block text-[0.7rem] uppercase tracking-[0.1em] text-muted">{diff ? "İşletme içi" : "Fiyat"}</span><span className="text-[1.1rem] font-bold text-accent">{price(base)}</span></p>
+                      {diff ? <p className="tabular"><span className="block text-[0.7rem] uppercase tracking-[0.1em] text-muted">Adrese teslim</span><span className="text-[1.1rem] font-bold">{price(modal.p.deliveryPriceCents as number)}</span></p> : null}
+                    </div>
+                    <p className="tabular mt-1.5 text-[0.74rem] text-muted">
+                      KDV: %{pRate.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} · {pIncluded ? "fiyata dahil (fiyatın içinden ayrıştırılır)" : "fiyata hariç (sepette eklenir)"}
+                    </p>
+                  </>
                 );
               })()}
               {modal.p.options.length ? (

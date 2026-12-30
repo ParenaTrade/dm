@@ -13,7 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/authz";
 import { logAudit, trackEvent } from "@/lib/queries";
 import { businessZone, isOpenAt, withinHoursAt, type HourRow } from "@/lib/money";
-import { bestCampaign, computeTotals, type OrderMode, type PriceCampaign, type PriceItem } from "@/lib/order-price";
+import { bestCampaign, buildOrderTaxPayload, computeTotals, type OrderMode, type PriceCampaign, type PriceItem } from "@/lib/order-price";
+import { businessRateOrFallback } from "@/lib/kdv";
 
 type Row = Record<string, unknown>;
 
@@ -90,7 +91,7 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
 
     const { data: biz } = await client
       .from("businesses")
-      .select("id, name, country, suspended_at, mode_gel_al, mode_paket_servis, mode_rezerve, accepting_orders, kdv_rate, lat, lng, delivery_radius_km, district, city")
+      .select("id, name, country, suspended_at, mode_gel_al, mode_paket_servis, mode_rezerve, accepting_orders, kdv_rate, kdv_rate_source, sector_key, lat, lng, delivery_radius_km, district, city")
       .eq("id", businessId)
       .is("suspended_at", null)
       .maybeSingle();
@@ -166,10 +167,10 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
     // istemci fiyatına düşülür; tutar yine sunucuda toplanır.
     const { data: prodRows } = await client
       .from("products")
-      .select("name, price_cents, discount_price_cents, delivery_price_cents, kdv_rate")
+      .select("id, name, price_cents, discount_price_cents, delivery_price_cents, kdv_rate, kdv_included, category")
       .eq("business_id", businessId)
       .eq("active", true);
-    const priceMap = new Map<string, { unit: number; kdvRate: number | null }>();
+    const priceMap = new Map<string, { unit: number; kdvRate: number | null; kdvIncluded: boolean; productId: string | null }>();
     for (const p of prodRows ?? []) {
       const key = String(p.name ?? "").trim().toLocaleLowerCase("tr-TR");
       const base = p.discount_price_cents ?? p.price_cents ?? 0;
@@ -177,16 +178,29 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
       priceMap.set(key, {
         unit: Math.max(0, Math.min(10_000_000, Math.round(Number(unit)))),
         kdvRate: p.kdv_rate == null ? null : Number(p.kdv_rate),
+        // KDV dahil/hariç bilgisi ürün kaydından gelir; bilinmiyorsa eski davranış (hariç).
+        kdvIncluded: p.kdv_included === true,
+        productId: String(p.id ?? "") || null,
       });
     }
     const priceItems: PriceItem[] = clean.map((line) => {
       const hit = priceMap.get(line.name.toLocaleLowerCase("tr-TR"));
       if (hit) line.unitPriceCents = hit.unit;
-      return { name: line.name, qty: line.qty, unitPriceCents: line.unitPriceCents, kdvRate: hit?.kdvRate ?? null };
+      return {
+        name: line.name,
+        qty: line.qty,
+        unitPriceCents: line.unitPriceCents,
+        kdvRate: hit?.kdvRate ?? null,
+        kdvIncluded: hit?.kdvIncluded ?? false,
+        productId: hit?.productId ?? null,
+        ...(line.options?.length ? { options: line.options } : {}),
+      };
     });
 
-    // FAZ 12C — kampanya indirimi + KDV dökümü (matrah − indirim + KDV).
-    const businessKdvRate = Number(biz.kdv_rate ?? 20);
+    // FAZ 12C + FAZ 13 — kampanya indirimi + KDV dökümü (karma oran, dahil/hariç destekli).
+    // Oranlar SUNUCUDA, ürün/işletme kayıtlarından çözülür; istemcinin gönderdiği tutara güvenilmez.
+    const rateInfo = businessRateOrFallback(biz.kdv_rate == null ? null : Number(biz.kdv_rate));
+    const businessKdvRate = rateInfo.rate;
     const { data: campRows } = await client
       .from("campaigns")
       // FAZ 12C-3 — çoklu sipariş tipi kapsamı + ödeme kapsamı da seçilir.
@@ -234,32 +248,73 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
     }
     if (dup) return NextResponse.json({ ok: true, duplicate: true });
 
-    const { data: row, error } = await client
-      .from("orders")
-      .insert({
-        business_id: businessId,
-        // FAZ 12C: oturum zorunlu → sipariş her zaman kullanıcıya bağlı.
-        customer_id: user.id,
-        customer_name: customerName,
-        customer_phone: customerPhone,
-        customer_district: customerDistrict,
-        address,
-        note,
-        items: clean,
-        total_cents: totalCents,
-        subtotal_cents: totals.subtotalCents,
-        discount_cents: totals.discountCents,
-        kdv_cents: totals.kdvCents,
-        campaign_title: totals.campaignTitle,
-        payment_method: paymentMethod,
-        delivery_type: deliveryType,
-        // FAZ 12C-3 — rezerve saati (masa planı); yalnız REZERVE'de dolu.
-        reserved_at: reservedAt ? reservedAt.toISOString() : null,
-        source,
-        status: "NEW",
-      })
-      .select("id, status, total_cents")
-      .maybeSingle();
+    // FAZ 13 — orders KDV alanları + anlık görüntü + order_details satırları (sunucuda hesaplandı).
+    const taxPayload = buildOrderTaxPayload(totals, {
+      businessKdvRate,
+      businessKdvSource: biz.kdv_rate_source == null ? null : String(biz.kdv_rate_source),
+      sectorKey: biz.sector_key == null ? null : String(biz.sector_key),
+      kdvRateFallback: rateInfo.fallback,
+      campaign,
+      now: new Date().toISOString(),
+    });
+    const orderRow: Row = {
+      business_id: businessId,
+      // FAZ 12C: oturum zorunlu → sipariş her zaman kullanıcıya bağlı.
+      customer_id: user.id,
+      customer_name: customerName,
+      customer_phone: customerPhone,
+      customer_district: customerDistrict,
+      address,
+      note,
+      items: clean,
+      total_cents: totalCents,
+      subtotal_cents: totals.subtotalCents,
+      discount_cents: totals.discountCents,
+      kdv_cents: totals.kdvCents,
+      campaign_title: totals.campaignTitle,
+      payment_method: paymentMethod,
+      delivery_type: deliveryType,
+      // FAZ 12C-3 — rezerve saati (masa planı); yalnız REZERVE'de dolu.
+      reserved_at: reservedAt ? reservedAt.toISOString() : null,
+      source,
+      ...taxPayload.amounts,
+    };
+
+    // FAZ 13 — sipariş + kalemler TEK işlemde (security definer RPC): yarım sipariş oluşmaz.
+    let row: { id?: unknown; status?: unknown; total_cents?: unknown } | null = null;
+    let error: { message?: string; code?: string } | null = null;
+    const atomic = await client.rpc("dv_create_order", { p_order: orderRow, p_items: taxPayload.details });
+    if (!atomic.error && atomic.data) {
+      const d = atomic.data as Row;
+      row = { id: d.id, status: d.status ?? "NEW", total_cents: d.total_cents ?? totalCents };
+    } else if (atomic.error) {
+      const msg = String(atomic.error.message ?? "");
+      const missingFn =
+        atomic.error.code === "PGRST202" || atomic.error.code === "42883" ||
+        /dv_create_order|schema cache|does not exist/i.test(msg);
+      if (msg.includes("ORDER_QUOTA_EXHAUSTED")) {
+        error = atomic.error;
+      } else if (!missingFn) {
+        error = atomic.error;
+      } else {
+        // Migration henüz uygulanmadıysa eski yol korunur (geriye uyum).
+        const legacy = await client
+          .from("orders")
+          .insert({
+            business_id: businessId, customer_id: user.id, customer_name: customerName, customer_phone: customerPhone,
+            customer_district: customerDistrict, address, note, items: clean, total_cents: totalCents,
+            subtotal_cents: totals.subtotalCents, discount_cents: totals.discountCents, kdv_cents: totals.kdvCents,
+            campaign_title: totals.campaignTitle, payment_method: paymentMethod, delivery_type: deliveryType,
+            reserved_at: reservedAt ? reservedAt.toISOString() : null, source, status: "NEW",
+          })
+          .select("id, status, total_cents")
+          .maybeSingle();
+        row = legacy.data as typeof row;
+        error = legacy.error;
+      }
+    } else {
+      error = { message: "Sipariş kaydedilemedi." };
+    }
     // Sipariş kotası: veritabanı tetikleyicisi, dönem kotası + bakiye bittiyse eklemeyi reddeder
     // (kota, siparişle aynı işlemde düşülür; ret halinde hiçbir şey düşmez).
     if (error?.message?.includes("ORDER_QUOTA_EXHAUSTED")) {
@@ -281,6 +336,9 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
       totalCents,
       items: clean.length,
       deliveryType,
+      matrahAmount: taxPayload.amounts.subtotal_amount,
+      taxAmount: taxPayload.amounts.tax_amount,
+      totalAmount: taxPayload.amounts.total_amount,
     });
 
     return NextResponse.json({
@@ -291,9 +349,12 @@ export async function placeOrder(body: Row, source: OrderSource): Promise<NextRe
       breakdown: {
         subtotalCents: totals.subtotalCents,
         discountCents: totals.discountCents,
+        matrahCents: totals.matrahCents,
         kdvCents: totals.kdvCents,
+        taxCents: totals.taxCents,
         totalCents: totals.totalCents,
         campaignTitle: totals.campaignTitle,
+        kdvRate: totals.kdvRate,
       },
     });
   } catch {

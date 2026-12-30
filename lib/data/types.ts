@@ -47,8 +47,14 @@ export type BusinessRow = {
   acceptingOrders: boolean;
   /** FAZ 12C — sipariş fişi otomatik yazdırma. */
   orderAutoprint: boolean;
-  /** FAZ 12C — işletme varsayılan KDV oranı (%) — 0/1/10/18/20. */
-  kdvRate: number;
+  /** FAZ 12C/13 — işletme varsayılan KDV oranı (%). null = inceleme bekliyor (oran atanmadı). */
+  kdvRate: number | null;
+  /** FAZ 13 — oranın kaynağı: sektör varsayılanı / yönetici / manuel. */
+  kdvRateSource: "sector_default" | "admin" | "manual" | null;
+  /** FAZ 13 — oranın son doğrulandığı an (ISO). */
+  kdvVerifiedAt: string | null;
+  /** FAZ 13 — sektör eşleşmedi, yönetici incelemesi gerekli. */
+  kdvNeedsReview: boolean;
 };
 
 export type CampaignCard = {

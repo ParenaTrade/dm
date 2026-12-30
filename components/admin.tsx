@@ -43,6 +43,7 @@ export const ADMIN_NAV: NavItem[] = [
   { key: "reports", label: "Raporlar", icon: <Icon.layers size={16} />, group: "Operasyon" },
   { key: "fraud", label: "Fraud ve Kötüye Kullanım", icon: <Icon.alert size={16} />, group: "Operasyon" },
   { key: "orders", label: "Siparişler", icon: <Icon.receipt size={16} />, group: "Operasyon" },
+  { key: "kdvRates", label: "KDV Oranları", icon: <Icon.tag size={16} />, group: "Operasyon" },
   { key: "profil", label: "İşletme Bilgileri", icon: <Icon.layers size={16} />, group: "Operasyon" },
   { key: "site", label: "Web Siteleri", icon: <Icon.globe size={16} />, group: "Operasyon" },
   { key: "importBusinesses", label: "İşletme İçe Aktarma", icon: <Icon.upload size={16} />, group: "Operasyon" },
@@ -705,6 +706,7 @@ export default function AdminDashboard({ data, lang, currency, section, affiliat
   </Wrap>;
 
   if (section === "settings") return <PkgSettings data={data} lang={lang} act={act} />;
+  if (section === "kdvRates") return <KdvRatesAdmin data={data} lang={lang} act={act} />;
 
   if (section === "affiliateOffers") {
     const cats = Array.from(new Set(affiliate.offers.map((o) => o.category)));
@@ -969,6 +971,137 @@ function PkgSettings({ data, lang, act }: { data: AdminData; lang: Lang; act: (b
       {data.packages.map((p) => <PackageCard key={p.id} p={p} lang={lang} act={act} />)}
     </div>
   </Wrap>;
+}
+
+/* FAZ 13 — Sektörel KDV oran yönetimi: politika tablosu + inceleme bekleyen işletmeler. */
+function KdvRatesAdmin({ data, lang, act }: { data: AdminData; lang: Lang; act: (b: Record<string, unknown>, m: string) => Promise<void> }) {
+  const [newRow, setNewRow] = useState({
+    sectorKey: "restoran", category: "", rate: "", label: "", legalBasis: "", active: true, applyToSectorDefault: true,
+  });
+  const flagged = data.businesses.filter((b) => b.kdvNeedsReview || b.kdvRate == null);
+  return <Wrap
+    title="KDV oranları"
+    desc="Sektör ve kategori bazlı KDV oranları buradan yönetilir; oranlar koda gömülü değildir. Mevzuat değişince güncelleyin ve 'sektör varsayılanı kullanan işletmelere uygula' ile dağıtın. Manuel/yönetici atanmış oranlar ezilmez; tüm değişiklikler denetim kaydına yazılır."
+  >
+    <Notice tone="info" icon={<Icon.info size={16} />} className="mb-4">
+      İşletme içe aktarmada sektörü eşleşen işletmeye buradaki varsayılan oran atanır. Eşleşmeyen sektöre oran ATANMAZ; aşağıdaki inceleme listesinden elle atanır (kaynak &quot;admin&quot; olur, sonraki aktarımlarda korunur).
+    </Notice>
+    {data.kdvPolicies.length ? (
+      <div className="grid gap-4 lg:grid-cols-2">
+        {data.kdvPolicies.map((p) => <KdvPolicyCard key={p.id} p={p} lang={lang} act={act} />)}
+      </div>
+    ) : (
+      <Notice tone="warning" className="mb-4">KDV politika tablosu boş (migration uygulanmamış olabilir). Aşağıdan politika ekleyebilirsiniz.</Notice>
+    )}
+    <Card className="mt-6">
+      <p className="font-display text-[1rem] font-bold">Yeni politika ekle / güncelle</p>
+      <p className="mt-1 text-[0.8rem] text-muted">Aynı sektör + kategori varsa güncellenir.</p>
+      <form
+        className="mt-3 grid gap-3 sm:grid-cols-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          await act({ action: "kdv_policy_save", ...newRow }, "KDV politikası kaydedildi");
+        }}
+      >
+        <Field label="Sektör anahtarı" hint="restoran / kafe / pastane / market …">
+          <Input value={newRow.sectorKey} onChange={(e) => setNewRow({ ...newRow, sectorKey: e.target.value })} />
+        </Field>
+        <Field label="Kategori (boş = sektör varsayılanı)" hint="Ör. alkollu">
+          <Input value={newRow.category} onChange={(e) => setNewRow({ ...newRow, category: e.target.value })} />
+        </Field>
+        <Field label="Oran (%)">
+          <Input type="number" min={0} max={100} step="0.01" value={newRow.rate} onChange={(e) => setNewRow({ ...newRow, rate: e.target.value })} />
+        </Field>
+        <Field label="Etiket">
+          <Input value={newRow.label} onChange={(e) => setNewRow({ ...newRow, label: e.target.value })} placeholder="Ör. Restoran — yiyecek ve içecek" />
+        </Field>
+        <Field label="Yasal dayanak" className="sm:col-span-2">
+          <Input value={newRow.legalBasis} onChange={(e) => setNewRow({ ...newRow, legalBasis: e.target.value })} placeholder="Ör. KDVK m.28 / 2007/13033 BKK" />
+        </Field>
+        <div className="flex flex-wrap items-center gap-5 sm:col-span-2">
+          <Toggle checked={newRow.active} onChange={(v) => setNewRow({ ...newRow, active: v })} label="Aktif" />
+          <Toggle checked={newRow.applyToSectorDefault} onChange={(v) => setNewRow({ ...newRow, applyToSectorDefault: v })} label="Sektör varsayılanı kullanan işletmelere uygula" />
+        </div>
+        <div className="sm:col-span-2"><Button type="submit" size="sm">Kaydet</Button></div>
+      </form>
+    </Card>
+    <div className="mt-6">
+      <p className="font-display text-[1rem] font-bold">KDV incelemesi bekleyen işletmeler ({flagged.length})</p>
+      {flagged.length ? (
+        <Table>
+          <thead><tr><Th>İşletme</Th><Th>Sektör</Th><Th>Mevcut oran</Th><Th>Kaynak</Th><Th>Oran ata</Th></tr></thead>
+          <tbody>{flagged.map((b) => <FlaggedKdvRow key={b.id} b={b} act={act} />)}</tbody>
+        </Table>
+      ) : (
+        <p className="mt-2 text-[0.82rem] text-muted">İnceleme bekleyen işletme yok.</p>
+      )}
+    </div>
+  </Wrap>;
+}
+
+function KdvPolicyCard({ p, lang, act }: { p: AdminData["kdvPolicies"][number]; lang: Lang; act: (b: Record<string, unknown>, m: string) => Promise<void> }) {
+  const [f, setF] = useState({
+    sectorKey: p.sectorKey, category: p.category, rate: String(p.rate), label: p.label ?? "", legalBasis: p.legalBasis ?? "", active: p.active,
+  });
+  const [apply, setApply] = useState(false);
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted">
+            {p.sectorKey} · {p.category === "" ? "sektör varsayılanı" : p.category}
+          </p>
+          <p className="tabular mt-1 font-display text-[1.02rem] font-bold">%{p.rate}</p>
+          {p.updatedAt ? <p className="text-[0.72rem] text-muted">Son güncelleme: {shortDate(p.updatedAt, lang)}</p> : null}
+        </div>
+        <Badge tone={p.active ? "positive" : "neutral"}>{p.active ? "Aktif" : "Pasif"}</Badge>
+      </div>
+      <form
+        className="mt-3 grid gap-3 sm:grid-cols-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          await act({
+            action: "kdv_policy_save", id: p.id, sectorKey: f.sectorKey, category: f.category, rate: f.rate,
+            label: f.label, legalBasis: f.legalBasis, active: f.active,
+            applyToSectorDefault: apply && f.category.trim() === "" && f.active,
+          }, "KDV politikası güncellendi");
+        }}
+      >
+        <Field label="Oran (%)">
+          <Input type="number" min={0} max={100} step="0.01" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} />
+        </Field>
+        <Field label="Etiket">
+          <Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
+        </Field>
+        <Field label="Yasal dayanak" className="sm:col-span-2">
+          <Input value={f.legalBasis} onChange={(e) => setF({ ...f, legalBasis: e.target.value })} />
+        </Field>
+        <div className="flex flex-wrap items-center gap-5 sm:col-span-2">
+          <Toggle checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Aktif" />
+          <Toggle checked={apply} onChange={setApply} label="Sektör varsayılanı kullanan işletmelere uygula" />
+        </div>
+        <div className="sm:col-span-2"><Button type="submit" size="sm">Kaydet</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+function FlaggedKdvRow({ b, act }: { b: AdminData["businesses"][number]; act: (b: Record<string, unknown>, m: string) => Promise<void> }) {
+  const [rate, setRate] = useState("");
+  return (
+    <tr>
+      <Td strong>{b.name}<span className="ml-2 text-[0.72rem] text-muted">{b.slug}</span></Td>
+      <Td>{b.sectorKey || "—"}</Td>
+      <Td className="tabular">{b.kdvRate == null ? "—" : `%${b.kdvRate}`}</Td>
+      <Td>{b.kdvRateSource ?? "—"}</Td>
+      <Td>
+        <span className="inline-flex items-center gap-2">
+          <Input type="number" min={0} max={100} step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="%" className="h-8 w-24 py-0 text-[0.8rem]" />
+          <Button size="sm" disabled={rate.trim() === ""} onClick={() => void act({ action: "business_kdv_set", businessId: b.id, rate }, "İşletme KDV oranı atandı")}>Ata</Button>
+        </span>
+      </Td>
+    </tr>
+  );
 }
 
 function downloadCsv(filename: string, rows: (string | number)[][]) {

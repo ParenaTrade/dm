@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AreaLine, Badge, BarChart, Button, Card, Checkbox, Dialog, Donut, EmptyState, Field, Funnel, HBars,
   Icon, Input, Kpi, Notice, Progress, QrPanel, Select, Table, Tabs, Td, Textarea, Th, Toggle, VideoModule, useToast,
@@ -13,6 +13,8 @@ import type { getBusinessData } from "@/lib/queries";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import OrderQuotaPanel from "@/components/OrderQuotaPanel";
 import { canTakeOrder } from "@/lib/orderQuota";
+import { KDV_RATE_OPTIONS } from "@/lib/kdv";
+import { buildOrderKdvReport, type KdvReportPreset } from "@/lib/kdv-report";
 
 export type BusinessData = Awaited<ReturnType<typeof getBusinessData>>;
 type NonNull<T> = T extends null ? never : T;
@@ -1112,16 +1114,23 @@ function CampaignsSection({ d, lang, currency, post, profileMissing }: { d: BD; 
 function ProductsSection({ d, post, lang }: { d: BD; post: (r: string, b: Record<string, unknown>, m: string) => Promise<unknown>; lang: Lang }) {
   const [openP, setOpenP] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", description: "", category: "", priceCents: 0, deliveryPriceCents: "" as string, imageUrl: "", active: true, options: "", kdvRate: "" as string });
+  const [f, setF] = useState({ name: "", description: "", category: "", priceCents: 0, deliveryPriceCents: "" as string, imageUrl: "", active: true, options: "", kdvRate: "" as string, kdvIncluded: true });
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState<BD["products"][number] | null>(null);
   const toast = useToast();
 
   const products = d.products;
+  // Mevcut ürün özel oranı (ör. %8 / %10,5) listede yoksa seçim korunur.
+  const productRateOptions = (cur: string): string[] => {
+    const base = KDV_RATE_OPTIONS.map(String);
+    const v = cur.trim();
+    if (v !== "" && !base.includes(v) && Number.isFinite(Number(v))) return [...base, v];
+    return base;
+  };
 
   function openNew() {
     setEditing(null);
-    setF({ name: "", description: "", category: "", priceCents: 0, deliveryPriceCents: "", imageUrl: "", active: true, options: "", kdvRate: "" });
+    setF({ name: "", description: "", category: "", priceCents: 0, deliveryPriceCents: "", imageUrl: "", active: true, options: "", kdvRate: "", kdvIncluded: true });
     setOpenP(true);
   }
   function openEditRow(p: BD["products"][number]) {
@@ -1134,9 +1143,10 @@ function ProductsSection({ d, post, lang }: { d: BD; post: (r: string, b: Record
       deliveryPriceCents: p.deliveryPriceCents != null ? String(p.deliveryPriceCents / 100) : "",
       imageUrl: p.imageUrl ?? "",
       active: p.active,
-      // FAZ 12C — ürün notları/ekstraları (virgülle) + ürün bazlı KDV.
+      // FAZ 12C — ürün notları/ekstraları (virgülle) + ürün bazlı KDV + dahil/hariç.
       options: (p.options ?? []).join(", "),
       kdvRate: p.kdvRate != null ? String(p.kdvRate) : "",
+      kdvIncluded: p.kdvIncluded === true,
     });
     setOpenP(true);
   }
@@ -1161,9 +1171,10 @@ function ProductsSection({ d, post, lang }: { d: BD; post: (r: string, b: Record
         // Form lira tutarındadır (kampanya formuyla aynı); DB'ye kuruş olarak gider.
         priceCents: Math.round(f.priceCents * 100),
         deliveryPriceCents: f.deliveryPriceCents.trim() === "" ? null : Math.round(Number(f.deliveryPriceCents) * 100),
-        // FAZ 12C — ürün notları/ekstraları (virgülle ayrılmış) + ürün bazlı KDV (boş = işletme varsayılanı).
+        // FAZ 12C/13 — ürün notları/ekstraları (virgülle ayrılmış) + ürün bazlı KDV (boş = işletme varsayılanı) + dahil/hariç.
         options: f.options.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20),
         kdvRate: f.kdvRate === "" ? null : Number(f.kdvRate),
+        kdvIncluded: f.kdvIncluded,
         imageUrl: f.imageUrl.trim() || undefined,
         active: f.active,
       },
@@ -1207,7 +1218,18 @@ function ProductsSection({ d, post, lang }: { d: BD; post: (r: string, b: Record
                     <span className="text-[0.8rem] text-muted">aynı fiyat</span>
                   )}
                 </Td>
-                <Td>{p.kdvRate != null ? <Badge tone="neutral">%{p.kdvRate}</Badge> : <span className="text-[0.78rem] text-muted">varsayılan %{d.biz.kdvRate ?? 20}</span>}</Td>
+                <Td>
+                  <span className="inline-flex flex-wrap items-center gap-1">
+                    {p.kdvRate != null ? (
+                      <Badge tone="neutral">%{p.kdvRate}</Badge>
+                    ) : (
+                      <span className="text-[0.78rem] text-muted">
+                        varsayılan {d.biz.kdvRate != null ? `%${d.biz.kdvRate}` : "— (inceleme)"}
+                      </span>
+                    )}
+                    {p.kdvIncluded ? <Badge tone="accent">KDV dahil</Badge> : <span className="text-[0.7rem] text-muted">hariç</span>}
+                  </span>
+                </Td>
                 <Td><Badge tone={p.active ? "positive" : "neutral"}>{p.active ? "Aktif" : "Pasif"}</Badge></Td>
                 <Td>
                   <div className="flex gap-2">
@@ -1254,11 +1276,14 @@ function ProductsSection({ d, post, lang }: { d: BD; post: (r: string, b: Record
           <Field label="Ürün notları / ekstraları (ops.)" hint="Virgülle ayır: Turşu, Biber, Ketçap, Mayonez — müşteri “turşu olmasın” diyerek tercihini belirtir; sipariş fişinde görünür" className="sm:col-span-2">
             <Textarea value={f.options} onChange={(e) => setF({ ...f, options: e.target.value })} rows={2} placeholder="Örn. Turşu, Biber, Ketçap, Mayonez" />
           </Field>
-          <Field label="Ürün KDV oranı (%)" hint="Boş bırakılırsa işletme varsayılanı (Ayarlar) kullanılır">
+          <Field label="Ürün KDV oranı (%)" hint={`Boş bırakılırsa işletme varsayılanı${d.biz.kdvRate != null ? ` (%${d.biz.kdvRate})` : ""} kullanılır; ürün özel oranı işletme varsayılanıyla ezilmez`}>
             <Select value={f.kdvRate} onChange={(e) => setF({ ...f, kdvRate: e.target.value })}>
               <option value="">İşletme varsayılanı</option>
-              {KDV_RATE_OPTIONS.map((r) => <option key={r} value={r}>%{r}</option>)}
+              {productRateOptions(f.kdvRate).map((r) => <option key={r} value={r}>%{r}</option>)}
             </Select>
+          </Field>
+          <Field label="KDV dahil mi?" hint="Menüde yazan fiyat KDV'yi içeriyorsa işaretli bırak: KDV fiyatın içinden ayrıştırılır (ör. 550 TL dahil, %10 → Matrah 500 + KDV 50 = 550). İşaretsizse menü fiyatına KDV eklenir (500 hariç + %10 → 550)">
+            <Checkbox checked={f.kdvIncluded} onChange={(v) => setF({ ...f, kdvIncluded: v })} label="Satış fiyatı KDV dahil" />
           </Field>
           <Field label="Açıklama (ops.)" className="sm:col-span-2">
             <Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} rows={2} />
@@ -1297,11 +1322,16 @@ function ProductsSection({ d, post, lang }: { d: BD; post: (r: string, b: Record
   );
 }
 
-/* ------------------- FAZ 12C — SİPARİŞ AYARLARI (modlar/KDV/fiş) ------------------- */
-const KDV_RATE_OPTIONS = [0, 1, 10, 18, 20] as const;
+/* ------------------- FAZ 12C/13 — SİPARİŞ AYARLARI (modlar/KDV/fiş) ------------------- */
 
-/** FAZ 12C — hangi sipariş modu açık (varsayılan: hiçbiri KAPALI), "sipariş
- * alıyorum" anahtarı, otomatik fiş yazdırma ve işletme KDV oranı. */
+const KDV_SOURCE_TR: Record<string, string> = {
+  sector_default: "Sektör varsayılanı (içe aktarma)",
+  admin: "Yönetici atadı",
+  manual: "Manuel (işletme)",
+};
+
+/** FAZ 12C/13 — hangi sipariş modu açık (varsayılan: hiçbiri KAPALI), "sipariş
+ * alıyorum" anahtarı, otomatik fiş yazdırma ve işletme KDV oranı + kaynağı. */
 function OrderSettingsCard({ d, post }: { d: BD; post: (r: string, b: Record<string, unknown>, m: string) => Promise<unknown> }) {
   const biz = d.biz;
   const [f, setF] = useState({
@@ -1310,11 +1340,17 @@ function OrderSettingsCard({ d, post }: { d: BD; post: (r: string, b: Record<str
     paketServis: biz.modePaketServis,
     accepting: biz.acceptingOrders,
     autoprint: biz.orderAutoprint,
-    kdvRate: String(biz.kdvRate ?? 20),
+    kdvRate: biz.kdvRate == null ? "" : String(biz.kdvRate),
     radius: biz.deliveryRadiusKm == null ? "" : String(biz.deliveryRadiusKm),
   });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const businessRateOptions = (() => {
+    const base = KDV_RATE_OPTIONS.map(String);
+    const v = f.kdvRate.trim();
+    if (v !== "" && !base.includes(v) && Number.isFinite(Number(v))) return [...base, v];
+    return base;
+  })();
   async function save() {
     if (!f.gelAl && !f.rezerve && !f.paketServis) {
       toast.push({ title: "En az bir sipariş modu açık olmalı", desc: "Hiçbiri kapalıyken müşteriler sipariş veremez; menüde sipariş görünmez.", tone: "warning" });
@@ -1330,7 +1366,8 @@ function OrderSettingsCard({ d, post }: { d: BD; post: (r: string, b: Record<str
         modePaketServis: f.paketServis,
         acceptingOrders: f.accepting,
         orderAutoprint: f.autoprint,
-        kdvRate: Number(f.kdvRate),
+        // Boş = oran seçilmedi (inceleme durumu korunur; 0 olarak gönderilmez).
+        ...(f.kdvRate.trim() !== "" ? { kdvRate: Number(f.kdvRate) } : {}),
         deliveryRadiusKm: f.radius.trim() === "" ? null : f.radius.trim(),
       },
       "Sipariş ayarları kaydedildi",
@@ -1362,15 +1399,90 @@ function OrderSettingsCard({ d, post }: { d: BD; post: (r: string, b: Record<str
             <Input inputMode="decimal" value={f.radius} placeholder="Örn. 5" onChange={(e) => setF({ ...f, radius: e.target.value })} />
           </Field>
         ) : null}
-        <Field label="İşletme KDV oranı (%)" hint="Ürün bazlı oran girilmezse bu oran kullanılır (matrah − kampanya indirimi + KDV)">
+        <Field label="İşletme KDV oranı (%)" hint="Ürün bazlı oran girilmezse bu oran kullanılır (matrah − kampanya indirimi + KDV). Değiştirdiğinde kaynak 'Manuel' olur; sonraki içe aktarmalarda oran ezilmez.">
           <Select value={f.kdvRate} onChange={(e) => setF({ ...f, kdvRate: e.target.value })}>
-            {KDV_RATE_OPTIONS.map((r) => <option key={r} value={r}>%{r}</option>)}
+            {f.kdvRate.trim() === "" ? <option value="">Seçilmedi — inceleme bekliyor</option> : null}
+            {businessRateOptions.map((r) => <option key={r} value={r}>%{r}</option>)}
           </Select>
         </Field>
+        <p className="flex flex-wrap items-center gap-1.5 text-[0.72rem] text-muted">
+          Oran kaynağı:
+          <Badge tone={biz.kdvRateSource === "manual" ? "neutral" : biz.kdvRateSource === "admin" ? "accent" : "positive"}>
+            {KDV_SOURCE_TR[String(biz.kdvRateSource ?? "")] ?? "Belirtilmemiş"}
+          </Badge>
+          {biz.kdvVerifiedAt ? <span>· Doğrulama: {new Date(biz.kdvVerifiedAt).toLocaleDateString("tr-TR")}</span> : null}
+        </p>
+        {biz.kdvNeedsReview || biz.kdvRate == null ? (
+          <Notice tone="warning" icon={<Icon.info size={16} />}>
+            Sektör eşleşmediği için orana otomatik atanmadı. Yukarıdan oranı seçip kaydet; kaynak “Manuel” olur ve içe aktarmalarda korunur.
+          </Notice>
+        ) : null}
       </div>
       <div className="mt-4 border-t border-line-soft pt-4">
         <Button loading={busy} onClick={() => void save()} icon={<Icon.check size={15} />}>Ayarları kaydet</Button>
       </div>
+    </Card>
+  );
+}
+
+/* FAZ 13 — KDV raporu: sipariş kayıtlarındaki anlık görüntüden (geçmiş yeniden hesaplanmaz);
+ * iptal/ret edilen siparişler hariç tutulur. Günlük / haftalık / aylık / tümü aralıkları. */
+function KdvReportCard({ orders, currency, lang }: { orders: BD["orders"]; currency: Currency; lang: Lang }) {
+  const [preset, setPreset] = useState<KdvReportPreset>("month");
+  const report = useMemo(() => buildOrderKdvReport(orders, { preset }), [orders, preset]);
+  const fmt = (c: number) => money(c, currency, lang);
+  return (
+    <Card className="mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-display text-[1rem] font-bold">KDV raporu</p>
+        <Tabs
+          items={[
+            { key: "today", label: "Günlük" },
+            { key: "week", label: "Haftalık" },
+            { key: "month", label: "Aylık" },
+            { key: "all", label: "Tümü" },
+          ]}
+          value={preset}
+          onChange={(v) => setPreset(v as KdvReportPreset)}
+        />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-[6px] border border-line-soft p-2">
+          <p className="text-[0.7rem] text-muted">Sipariş sayısı</p>
+          <p className="tabular font-display text-[1.05rem] font-bold">{report.orderCount}</p>
+        </div>
+        <div className="rounded-[6px] border border-line-soft p-2">
+          <p className="text-[0.7rem] text-muted">KDV hariç satış (matrah)</p>
+          <p className="tabular font-display text-[1.05rem] font-bold">{fmt(report.matrahCents)}</p>
+        </div>
+        <div className="rounded-[6px] border border-line-soft p-2">
+          <p className="text-[0.7rem] text-muted">Toplam KDV</p>
+          <p className="tabular font-display text-[1.05rem] font-bold">{fmt(report.taxCents)}</p>
+        </div>
+        <div className="rounded-[6px] border border-line-soft p-2">
+          <p className="text-[0.7rem] text-muted">KDV dahil toplam</p>
+          <p className="tabular font-display text-[1.05rem] font-bold">{fmt(report.totalCents)}</p>
+        </div>
+      </div>
+      {report.byRate.length ? (
+        <ul className="mt-3 space-y-1 text-[0.8rem]">
+          {report.byRate.map((b) => (
+            <li key={b.rate == null ? "none" : String(b.rate)} className="flex flex-wrap justify-between gap-2 border-t border-line-soft pt-1">
+              <span>
+                <Badge tone={b.rate == null ? "neutral" : "accent"}>{b.rate == null ? "Oran belirtilmemiş" : `%${b.rate}`}</Badge>{" "}
+                <span className="text-muted">{b.lineCount} kalem</span>
+              </span>
+              <span className="tabular text-muted">
+                Matrah {fmt(b.matrahCents)} · KDV {fmt(b.taxCents)} · Toplam {fmt(b.totalCents)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="mt-2 text-[0.7rem] text-muted">
+        Geçmiş siparişler yeniden hesaplanmaz; sipariş anındaki KDV anlık görüntüsü kullanılır.
+        {report.excludedCount > 0 ? ` İptal/ret edilen ${report.excludedCount} sipariş hariç tutuldu.` : ""}
+      </p>
     </Card>
   );
 }
@@ -1586,6 +1698,7 @@ function OrdersSection({ d, post, lang }: { d: BD; post: (r: string, b: Record<s
           Hiçbir sipariş modu açık değil — müşteriler sipariş veremez. Ayarlar → Sipariş ayarları bölümünden modları aç.
         </Notice>
       ) : null}
+      <KdvReportCard orders={d.orders} currency={d.biz.currency as Currency} lang={lang} />
       <Tabs
         items={[{ key: "ACTIVE", label: "Açık" }, { key: "ALL", label: "Tümü", count: d.orders.length }]}
         value={filter}
