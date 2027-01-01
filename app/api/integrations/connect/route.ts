@@ -18,16 +18,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "İşletme hesabıyla giriş yapmalısınız." }, { status: 401 });
   }
 
-  // Bağlantı owner/manager yetkisi (profile.write benzeri)
-  if (!staffCan(actor.staffRole, "profile.write") && actor.staffRole !== "OWNER" && actor.staffRole !== "owner") {
-    // staffCan role isimleri projeye göre; yine de owner/manager tercihi
-    try {
-      if (!staffCan(actor.staffRole, "profile.write")) {
-        return NextResponse.json({ error: "Hesap bağlamak için yetkiniz yok." }, { status: 403 });
-      }
-    } catch {
-      /* staffCan imzası farklıysa devam */
-    }
+  // StaffRoleUppercase: OWNER | MANAGER | CASHIER — profile.write OWNER/MANAGER'da var
+  if (!staffCan(actor.staffRole, "profile.write")) {
+    return NextResponse.json({ error: "Hesap bağlamak için yetkiniz yok." }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
