@@ -1,32 +1,20 @@
-# FAZ 1 — Automation Core Paketi
+# FAZ 2 — Business Memory Paketi
 
-Bu klasör, mevcut `dm-main` projesine **üzerine kopyalanacak** dosyaları içerir.
+Mevcut `dm-main` projesine **eklenen** dosyalar. Mevcut dosyalar yalnızca dokümante yamalarla güncellenir.
 
 ## Kopyalama
 
-Proje kökünde:
-
 ```bash
-# Migration
-cp faz1/supabase/migrations/20270102000001_automation_core.sql \
-   <proje>/supabase/migrations/
-
-# Library
-cp -R faz1/lib/automation <proje>/lib/
-
-# API (mevcut /api/automation/route.ts'ye dokunmaz)
-mkdir -p <proje>/app/api/automation/jobs
-cp faz1/app/api/automation/jobs/route.ts <proje>/app/api/automation/jobs/
-
-# Worker iskeleti
-cp faz1/scripts/automation-worker.ts <proje>/scripts/
+cp -R faz2/lib/business-memory <proje>/lib/
+mkdir -p <proje>/lib/automation/jobs
+cp faz2/lib/automation/jobs/sync-metrics.ts <proje>/lib/automation/jobs/
+cp faz2/supabase/migrations/20270102000002_business_memory.sql <proje>/supabase/migrations/
 ```
 
-Ardından:
+Sonra:
 
-1. Supabase’de migration’ı çalıştır (yönetici onayı).
-2. `docs/ORDER_SUBMIT_PATCH.md` içindeki yamayı `lib/order-submit.ts` dosyasına uygula.
-3. Env: `AUTOMATION_WORKER_SECRET`
-4. Worker: `npx tsx scripts/automation-worker.ts`
+1. Migration’ı Supabase’de çalıştır (onaylı)
+2. `docs/AI_ROUTE_PATCH.md` → `app/api/ai/route.ts`
+3. `docs/WORKER_HANDLER_PATCH.md` → worker
 
-Detay: `docs/FAZ1_REPORT.md`
+Detay: `docs/FAZ2_REPORT.md`
