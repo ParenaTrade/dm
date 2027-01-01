@@ -1,17 +1,14 @@
-# FAZ 5 — Marketing Automation
+# FAZ 6 — Reputation
 
 ```bash
-cp -R lib/marketing-automation <proje>/lib/
-cp lib/automation/jobs/marketing-publish.ts <proje>/lib/automation/jobs/
-cp -R app/api/marketing <proje>/app/api/
-cp supabase/migrations/20270102000005_marketing_publish.sql <proje>/supabase/migrations/
+cp -R lib/reputation <proje>/lib/
+cp lib/automation/jobs/review-handlers.ts <proje>/lib/automation/jobs/
+cp -R app/api/reputation <proje>/app/api/
+cp supabase/migrations/20270102000006_reputation.sql <proje>/supabase/migrations/
 ```
 
+Migration sonrası test:
 ```http
-POST /api/marketing/plan     { "goal": "yeni müşteri" }
-POST /api/marketing/approve  { "planId": "...", "decision": "approve" }
-POST /api/marketing/publish  { "planId": "...", "itemId": "..." }
-GET  /api/marketing/status
+POST /api/reputation/ingest
+{ "rating": 1, "comment": "Kurye çok geç geldi, ürün soğuktu", "authorName": "Test" }
 ```
-
-Detay: `docs/FAZ5_REPORT.md`
