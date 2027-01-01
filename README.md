@@ -1,19 +1,17 @@
-# FAZ 3 — Google & Meta Integrations
+# FAZ 4 — Decision Engine
 
 ```bash
-cp -R faz3/lib/integrations <proje>/lib/
-cp -R faz3/app/api/integrations <proje>/app/api/
-cp faz3/supabase/migrations/20270102000003_integration_connections.sql <proje>/supabase/migrations/
+cp -R lib/decision-engine <proje>/lib/
+mkdir -p <proje>/app/api/ai/decision
+cp app/api/ai/decision/route.ts <proje>/app/api/ai/decision/
 ```
 
-Env (örnek):
-```
-META_APP_ID=
-META_APP_SECRET=
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-INTEGRATION_TOKEN_SECRET=  # ≥16 karakter
-NEXT_PUBLIC_APP_URL=https://your-domain
+Öneri: FAZ 2 (`business-memory`) önce yüklü olsun.
+
+Test:
+```http
+POST /api/ai/decision
+{ "question": "overview", "windowDays": 30 }
 ```
 
-Detay: `docs/FAZ3_REPORT.md`
+Detay: `docs/FAZ4_REPORT.md`
