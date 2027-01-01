@@ -1,20 +1,19 @@
-# FAZ 2 — Business Memory Paketi
-
-Mevcut `dm-main` projesine **eklenen** dosyalar. Mevcut dosyalar yalnızca dokümante yamalarla güncellenir.
-
-## Kopyalama
+# FAZ 3 — Google & Meta Integrations
 
 ```bash
-cp -R faz2/lib/business-memory <proje>/lib/
-mkdir -p <proje>/lib/automation/jobs
-cp faz2/lib/automation/jobs/sync-metrics.ts <proje>/lib/automation/jobs/
-cp faz2/supabase/migrations/20270102000002_business_memory.sql <proje>/supabase/migrations/
+cp -R faz3/lib/integrations <proje>/lib/
+cp -R faz3/app/api/integrations <proje>/app/api/
+cp faz3/supabase/migrations/20270102000003_integration_connections.sql <proje>/supabase/migrations/
 ```
 
-Sonra:
+Env (örnek):
+```
+META_APP_ID=
+META_APP_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+INTEGRATION_TOKEN_SECRET=  # ≥16 karakter
+NEXT_PUBLIC_APP_URL=https://your-domain
+```
 
-1. Migration’ı Supabase’de çalıştır (onaylı)
-2. `docs/AI_ROUTE_PATCH.md` → `app/api/ai/route.ts`
-3. `docs/WORKER_HANDLER_PATCH.md` → worker
-
-Detay: `docs/FAZ2_REPORT.md`
+Detay: `docs/FAZ3_REPORT.md`
